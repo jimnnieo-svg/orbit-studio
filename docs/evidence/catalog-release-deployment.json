@@ -1,0 +1,167 @@
+{
+  "date": "2026-11-27",
+  "deployment": {
+    "id": "appgdep_6b087212ba788191ada289b45056b20c",
+    "project_id": "appgprj_6b0826c8999c8191aad794d3f5050533",
+    "title": "ORBIT STUDIO · Commerce AX",
+    "version_id": "appgprj_6b0826c8999c8191aad794d3f5050533~appgver_33fac5f6475c8191bc7f64eb0622bf44",
+    "type": "publish",
+    "status": "succeeded",
+    "url": "https://orbit-studio-ax-jimin.exactparakeet1.chatgpt.site",
+    "has_mcp": false,
+    "screenshot_asset_pointer": null,
+    "provider_deployment_id": "release---6b084fbc354c81918cf25d59b6212ce7",
+    "failure_message": null,
+    "env_set_revision": 2,
+    "updated_at": "2026-11-26T17:53:38.164126+00:00"
+  },
+  "version": 3,
+  "source_commit": "c625142522dd1d00f8d61c9a85d04fbfdfa0f3a4",
+  "access_policy_unchanged": true,
+  "owner_only": true,
+  "environment_unchanged": true,
+  "environment_revision": 2,
+  "data_mode": "demo",
+  "admin_secret_configured": true,
+  "tables": [
+    {
+      "table": "assets",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "ax_batches",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "ax_clock",
+      "rows": 1,
+      "unchanged": true
+    },
+    {
+      "table": "ax_events",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "ax_files",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "ax_guards",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "ax_mappings",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "ax_orders",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "ax_rows",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "backup_jobs",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "catalog_categories",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "drafts",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "members",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "movements",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "products",
+      "rows": 2,
+      "unchanged": true
+    },
+    {
+      "table": "restore_claims",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "restore_jobs",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "restore_parts",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "sales",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "shop_events",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "shop_lines",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "shop_listings",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "shop_orders",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "shop_rate",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "shop_reservations",
+      "rows": 0,
+      "unchanged": true
+    },
+    {
+      "table": "templates",
+      "rows": 0,
+      "unchanged": true
+    }
+  ],
+  "existing_tables_field_values_unchanged": true,
+  "local_browser_groups": 17,
+  "local_sites_runner_pass": 84,
+  "local_sites_leaf_pass": 78,
+  "online_authenticated_ui_verified": false,
+  "reason": "CUA kernel assets path unavailable (os error 3); no automated Google login retry or session export",
+  "production_business_mutation_tests": false,
+  "photos_registered_before": 0,
+  "raw_r2_inventory_verified": false
+}

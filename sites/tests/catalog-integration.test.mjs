@@ -36,3 +36,18 @@ test('visual catalog preserves sources and business consistency',async t=>{
  await t.test('split backup v3 restores category/photo/thumbnail relationships and hashes',async()=>{const backup=await ok(call(env,'backups',{})),bundle=await ok(call(env,'backups/'+backup.id+'/manifest'));assert.equal(bundle.manifest.version,3);assert.equal(bundle.manifest.tables.catalog_categories.length,3);const restored=await setup(),job=await ok(call(restored,'restores',bundle));for(const part of backup.parts){const bytes=await(await call(env,`backups/${backup.id}/parts/${part.index}`)).arrayBuffer();const res=await handle(new Request(`https://orbit.test/api/restores/${job.id}/parts`,{method:'POST',headers:{'oai-authenticated-user-id':'owner',Origin:'https://orbit.test','X-Orbit-Request':'1'},body:bytes}),restored);await ok(res);}await ok(call(restored,'restores/'+job.id+'/finish',{}));const got=await state(restored);assert.deepEqual(got.categories,(await state(env)).categories);assert.deepEqual(got.products,(await state(env)).products);assert.deepEqual(Buffer.from(await(await call(restored,'assets/'+original.id)).arrayBuffer()),png);assert.equal(got.assets.find(a=>a.id===thumb.id).data.source_id,original.id);assert.equal((await call(env,'restores',bundle)).status,409);});
  await t.test('previous split v2 backups without category table remain restorable',async()=>{const blank=await setup(),snapshot=await ok(call(blank,'backups',{})),old=await ok(call(blank,'backups/'+snapshot.id+'/manifest'));old.manifest.version=2;delete old.manifest.tables.catalog_categories;old.sha256=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(old.manifest)))).toString('hex');const dest=await setup(),job=await ok(call(dest,'restores',old));await ok(call(dest,'restores/'+job.id+'/finish',{}));assert.deepEqual((await state(dest)).categories,[]);});
 });
+
+test('v2 D1 upgrade preserves existing product fields, all previous tables and R2 bytes',async()=>{
+ const mf=new Miniflare({modules:true,script:'export default {fetch(){return new Response("ok")}}',compatibilityDate:'2026-05-15',d1Databases:['DB'],r2Buckets:['BUCKET']});runtimes.push(mf);
+ const DB=await mf.getD1Database('DB'),BUCKET=await mf.getR2Bucket('BUCKET');
+ const oldSQL=(await Promise.all(['0000_commerce','0001_ax_integration','0002_customer_orders'].map(n=>readFile('drizzle/'+n+'.sql','utf8')))).join('\n--> statement-breakpoint\n').split('--> statement-breakpoint').map(s=>s.trim()).filter(Boolean);
+ await DB.batch(oldSQL.map(s=>DB.prepare(s)));
+ await DB.prepare('INSERT INTO products(id,data,stock,revision,created) VALUES(?,?,?,?,?)').bind('legacy-product',JSON.stringify({name:'가상 기존 상품',sale_price:19000,purchase_cost:7000}),8,4,'2026-01-01').run();
+ await BUCKET.put('legacy-original',png);
+ const names=oldSQL.flatMap(statement=>[...statement.matchAll(/CREATE TABLE `([^`]+)`/g)].map(m=>m[1]));assert.equal(names.length,25);
+ const before={};for(const n of names)before[n]=(await DB.prepare('SELECT * FROM "'+n+'"').all()).results;
+ await DB.batch((await readFile('drizzle/0003_visual_catalog.sql','utf8')).split('--> statement-breakpoint').map(s=>s.trim()).filter(Boolean).map(s=>DB.prepare(s)));
+ for(const n of names)assert.deepEqual((await DB.prepare('SELECT * FROM "'+n+'"').all()).results,before[n]);
+ assert.deepEqual((await DB.prepare('SELECT * FROM catalog_categories').all()).results,[]);
+ assert.deepEqual(Buffer.from(await(await BUCKET.get('legacy-original')).arrayBuffer()),png);
+});

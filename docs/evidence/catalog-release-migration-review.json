@@ -1,0 +1,12 @@
+{
+  "applied_migrations_unchanged": {
+    "0000_commerce": "968343b887c75477a4f197ab275955ceb9a560a6f8d3beae145ed359c94f8832",
+    "0001_ax_integration": "86fd304f78a423642f975878f99fa1f1ea5ef0e88300e14b262775d0cbc8bfeb",
+    "0002_customer_orders": "192cb75060ed6bd3c365b90aba7f65a4f562ff1851f11d843e6adbc335b51611"
+  },
+  "hosting_manifest_unchanged": true,
+  "pending_migration": "0003_visual_catalog.sql",
+  "operation": "CREATE TABLE catalog_categories only; no data backfill/reset/drop",
+  "native_backup": "backups/sites-catalog-20261127/before.json (Git ignored, all 25 tables, no truncation)",
+  "r2_deletions": false
+}

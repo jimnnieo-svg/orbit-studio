@@ -1,0 +1,17 @@
+{
+  "passed_groups": 7,
+  "failed": 0,
+  "checks": [
+    "선택창 내부에서 브랜드2개·각 중분류2개 추가, 입력 중 상품 내용 유지",
+    "선택창 검색·중분류 이름 수정·선택, 브랜드별 중분류 범위",
+    "동일 브랜드 내 중복 이름 차단 / Escape는 선택창만 닫음",
+    "새 분류와 기존 상품 저장, 기존 사진 연결·재고 유지",
+    "목록 필터 선택창에서 브랜드 수정·검색·선택, 즉시 목록 갱신",
+    "390px 모바일 목록·상품 편집 선택창 넘침 없음",
+    "재로그인 후 생성·수정한 분류와 상품 연결 영구 보존"
+  ],
+  "browser_errors": [],
+  "environment": "isolated local Sites D1/R2, local mock login",
+  "online": false,
+  "physical_mobile": false
+}

@@ -1,0 +1,49 @@
+{
+  "url": "https://orbit-studio-ax-jimin.exactparakeet1.chatgpt.site",
+  "checks": [
+    {
+      "agent": "desktop",
+      "path": "/",
+      "status": 401,
+      "redirect_path": "/",
+      "business_data_exposed": false
+    },
+    {
+      "agent": "desktop",
+      "path": "/api/state",
+      "status": 401,
+      "redirect_path": "/",
+      "business_data_exposed": false
+    },
+    {
+      "agent": "desktop",
+      "path": "/shop",
+      "status": 401,
+      "redirect_path": "/",
+      "business_data_exposed": false
+    },
+    {
+      "agent": "mobile",
+      "path": "/",
+      "status": 401,
+      "redirect_path": "/",
+      "business_data_exposed": false
+    },
+    {
+      "agent": "mobile",
+      "path": "/api/state",
+      "status": 401,
+      "redirect_path": "/",
+      "business_data_exposed": false
+    },
+    {
+      "agent": "mobile",
+      "path": "/shop",
+      "status": 401,
+      "redirect_path": "/",
+      "business_data_exposed": false
+    }
+  ],
+  "authenticated_ui": "not verified: CUA kernel assets path unavailable (os error 3)",
+  "scope": "anonymous HTTP transport and access gates only, not browser render or owner login"
+}
