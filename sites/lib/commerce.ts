@@ -4,6 +4,7 @@ export const money = z.number().int().min(0).max(100000000);
 export const productInput = z.object({
  brand_id:z.string().uuid().or(z.literal('')).default(''), type_id:z.string().uuid().or(z.literal('')).default(''), archived:z.boolean().default(false), low_stock_threshold:z.number().int().min(0).max(100000).default(3),
  photo_ids:z.array(z.string().uuid()).max(30).refine(a=>new Set(a).size===a.length).optional(), primary_photo:z.string().uuid().nullable().optional(),
+ costs_confirmed:z.boolean().optional(),
  name:z.string().trim().min(1).max(120), sku:z.string().max(80).default(''), options:z.string().max(500).default(''),
  condition:z.string().max(300).default(''), measurements:z.string().max(500).default(''), delivery_terms:z.string().max(500).default(''), notes:z.string().max(2000).default(''),
  sale_price:money, purchase_cost:money.default(0), inbound_shipping_unit:money.default(0), packaging_cost:money.default(0),
@@ -17,7 +18,7 @@ export function financials(p: z.infer<typeof productInput>, s:z.infer<typeof sal
  const fee=Number((BigInt(net)*BigInt(p.fee_bps)+5000n)/10000n);
  const revenue=net+s.shipping_charged;
  const cost=s.qty*(p.purchase_cost+p.inbound_shipping_unit+p.packaging_cost)+s.shipping_actual+fee;
- return {revenue,cost,profit:revenue-cost,fee,margin_pct:revenue?Math.round((revenue-cost)/revenue*10000)/100:0};
+ return {...(p.costs_confirmed===false?{estimated:true}:{}),revenue,cost,profit:revenue-cost,fee,margin_pct:revenue?Math.round((revenue-cost)/revenue*10000)/100:0};
 }
 export function listing(p:z.infer<typeof productInput>, channel:string) {
  const intro=channel==='당근'?'관심 있으시면 채팅 주세요.':channel==='번개장터'?'구매 전 옵션을 확인해 주세요.':'상품 정보를 확인해 주세요.';

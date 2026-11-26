@@ -1,0 +1,1512 @@
+{
+  "results": [
+    {
+      "file": "table.pdf",
+      "seconds": 2.448,
+      "expected": [
+        [
+          "Sample Keyring",
+          2,
+          6000
+        ]
+      ],
+      "actual": [
+        [
+          "Sample Keyring",
+          2,
+          6000
+        ]
+      ],
+      "exact": true,
+      "documents": [
+        {
+          "error": "",
+          "kind": "pdf",
+          "textPages": 1,
+          "ocrPages": 0,
+          "duplicatePages": 0,
+          "orders": [
+            {
+              "supplier_id": null,
+              "document_type": "pdf",
+              "tax_mode": "not_stated",
+              "tax_minor": null,
+              "supply_minor": null,
+              "other_minor": 0,
+              "edits": [],
+              "request_id": "fe0d3472-58bf-4c8e-9559-dbe773e25fd9",
+              "captures": [
+                "1a0d05108c5d214c8176a21d91f49e5ed8227a5c53f6bd43559f86eb1662b49a"
+              ],
+              "merchant": "ORBIT SAMPLE",
+              "order_number": "TABLE-001",
+              "purchased_on": "2026-11-27",
+              "currency": "KRW",
+              "shipping_minor": 2500,
+              "discount_minor": 500,
+              "total_minor": 8000,
+              "krw_paid": null,
+              "exchange_rate": null,
+              "allocation": "value",
+              "received": false,
+              "rounding_confirmed": false,
+              "lines": [
+                {
+                  "name": "Sample Keyring",
+                  "sku": "",
+                  "supplier_product_id": "",
+                  "options": "",
+                  "qty": 2,
+                  "paid_minor": 6000,
+                  "displayed_unit_minor": null,
+                  "item_discount_minor": null,
+                  "supply_minor": null,
+                  "tax_minor": null,
+                  "custom_discount_minor": null,
+                  "custom_shipping_minor": null,
+                  "custom_other_minor": null,
+                  "packaging_cost": null,
+                  "sale_price": null,
+                  "brand_id": "",
+                  "type_id": "",
+                  "product_id": null,
+                  "product_revision": null,
+                  "rule_keyword": "",
+                  "reviewed": true,
+                  "source_row": 792.5,
+                  "recommendation": {
+                    "brand_id": "",
+                    "type_id": "",
+                    "brand": "",
+                    "type": "",
+                    "reason": "상품명 키워드"
+                  },
+                  "similar": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "validation": [
+        {
+          "order": "TABLE-001",
+          "valid": true,
+          "total_krw": 8000,
+          "rounding_review": false
+        }
+      ]
+    },
+    {
+      "file": "screenshot.png",
+      "seconds": 14.457,
+      "expected": [
+        [
+          "치이카와 아크릴 키링",
+          2,
+          6000
+        ],
+        [
+          "쿠로미 샤프",
+          1,
+          3000
+        ]
+      ],
+      "actual": [
+        [
+          "치이카와 아크릴 키링",
+          2,
+          6000
+        ],
+        [
+          "쿠로미 샤프",
+          1,
+          3000
+        ]
+      ],
+      "exact": true,
+      "documents": [
+        {
+          "error": "",
+          "kind": "image",
+          "textPages": null,
+          "ocrPages": null,
+          "duplicatePages": null,
+          "orders": [
+            {
+              "supplier_id": null,
+              "document_type": "image",
+              "tax_mode": "not_stated",
+              "tax_minor": null,
+              "supply_minor": null,
+              "other_minor": 0,
+              "edits": [],
+              "request_id": "41dc4a70-7cd5-47af-ae38-2e507c56fd62",
+              "captures": [
+                "d1b66fa84e8a6de1cf4a702dc6d5383e18ef5c4a620be2e0bc9393f89dbe10ca"
+              ],
+              "merchant": "ORBIT SAMPLE",
+              "order_number": "IMG-001",
+              "purchased_on": "2026-11-27",
+              "currency": "KRW",
+              "shipping_minor": 2500,
+              "discount_minor": 500,
+              "total_minor": 11000,
+              "krw_paid": null,
+              "exchange_rate": null,
+              "allocation": "value",
+              "received": false,
+              "rounding_confirmed": false,
+              "lines": [
+                {
+                  "name": "치이카와 아크릴 키링",
+                  "sku": "",
+                  "supplier_product_id": "",
+                  "supply_minor": null,
+                  "tax_minor": null,
+                  "custom_discount_minor": null,
+                  "custom_shipping_minor": null,
+                  "custom_other_minor": null,
+                  "packaging_cost": null,
+                  "options": "블루",
+                  "qty": 2,
+                  "paid_minor": 6000,
+                  "displayed_unit_minor": 3000,
+                  "item_discount_minor": 0,
+                  "sale_price": null,
+                  "brand_id": "",
+                  "type_id": "",
+                  "product_id": null,
+                  "product_revision": null,
+                  "rule_keyword": "",
+                  "reviewed": true,
+                  "confidence": 93,
+                  "bbox": {
+                    "x0": 67,
+                    "y0": 649,
+                    "x1": 510,
+                    "y1": 681
+                  },
+                  "recommendation": {
+                    "brand_id": "",
+                    "type_id": "",
+                    "brand": "치이카와",
+                    "type": "키링",
+                    "reason": "상품명 키워드"
+                  },
+                  "similar": []
+                },
+                {
+                  "name": "쿠로미 샤프",
+                  "sku": "",
+                  "supplier_product_id": "",
+                  "supply_minor": null,
+                  "tax_minor": null,
+                  "custom_discount_minor": null,
+                  "custom_shipping_minor": null,
+                  "custom_other_minor": null,
+                  "packaging_cost": null,
+                  "options": "블랙",
+                  "qty": 1,
+                  "paid_minor": 3000,
+                  "displayed_unit_minor": 3000,
+                  "item_discount_minor": 0,
+                  "sale_price": null,
+                  "brand_id": "",
+                  "type_id": "",
+                  "product_id": null,
+                  "product_revision": null,
+                  "rule_keyword": "",
+                  "reviewed": true,
+                  "confidence": 93,
+                  "bbox": {
+                    "x0": 67,
+                    "y0": 1033,
+                    "x1": 366,
+                    "y1": 1065
+                  },
+                  "recommendation": {
+                    "brand_id": "",
+                    "type_id": "",
+                    "brand": "산리오",
+                    "type": "문구",
+                    "reason": "상품명 키워드"
+                  },
+                  "similar": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "validation": [
+        {
+          "order": "IMG-001",
+          "valid": true,
+          "total_krw": 11000,
+          "rounding_review": true
+        }
+      ]
+    },
+    {
+      "file": "scanned.pdf",
+      "seconds": 15.232,
+      "expected": [
+        [
+          "치이카와 아크릴 키링",
+          2,
+          6000
+        ],
+        [
+          "쿠로미 샤프",
+          1,
+          3000
+        ]
+      ],
+      "actual": [
+        [
+          "치이카와 아크릴 키링",
+          2,
+          6000
+        ],
+        [
+          "쿠로미 샤프",
+          1,
+          3000
+        ]
+      ],
+      "exact": true,
+      "documents": [
+        {
+          "error": "",
+          "kind": "pdf",
+          "textPages": 0,
+          "ocrPages": 1,
+          "duplicatePages": 0,
+          "orders": [
+            {
+              "supplier_id": null,
+              "document_type": "pdf",
+              "tax_mode": "not_stated",
+              "tax_minor": null,
+              "supply_minor": null,
+              "other_minor": 0,
+              "edits": [],
+              "request_id": "2caa398f-9696-4a3b-9a8e-b69269c17254",
+              "captures": [
+                "1d289147e7d1160008a0189ba8d8a964ac350c18ab78edf164bb77b9384db519"
+              ],
+              "merchant": "",
+              "order_number": "",
+              "purchased_on": "2026-11-27",
+              "currency": "KRW",
+              "shipping_minor": 2500,
+              "discount_minor": 500,
+              "total_minor": null,
+              "krw_paid": null,
+              "exchange_rate": null,
+              "allocation": "value",
+              "received": false,
+              "rounding_confirmed": false,
+              "lines": [
+                {
+                  "name": "치이카와 아크릴 키링",
+                  "sku": "",
+                  "supplier_product_id": "",
+                  "supply_minor": null,
+                  "tax_minor": null,
+                  "custom_discount_minor": null,
+                  "custom_shipping_minor": null,
+                  "custom_other_minor": null,
+                  "packaging_cost": null,
+                  "options": "블루",
+                  "qty": 2,
+                  "paid_minor": 6000,
+                  "displayed_unit_minor": 3000,
+                  "item_discount_minor": 0,
+                  "sale_price": null,
+                  "brand_id": "",
+                  "type_id": "",
+                  "product_id": null,
+                  "product_revision": null,
+                  "rule_keyword": "",
+                  "reviewed": true,
+                  "confidence": 88,
+                  "bbox": {
+                    "x0": 90,
+                    "y0": 878,
+                    "x1": 518,
+                    "y1": 920
+                  },
+                  "recommendation": {
+                    "brand_id": "",
+                    "type_id": "",
+                    "brand": "치이카와",
+                    "type": "키링",
+                    "reason": "상품명 키워드"
+                  },
+                  "similar": []
+                },
+                {
+                  "name": "쿠로미 샤프",
+                  "sku": "",
+                  "supplier_product_id": "",
+                  "supply_minor": null,
+                  "tax_minor": null,
+                  "custom_discount_minor": null,
+                  "custom_shipping_minor": null,
+                  "custom_other_minor": null,
+                  "packaging_cost": null,
+                  "options": "블랙",
+                  "qty": 1,
+                  "paid_minor": 3000,
+                  "displayed_unit_minor": 3000,
+                  "item_discount_minor": 0,
+                  "sale_price": null,
+                  "brand_id": "",
+                  "type_id": "",
+                  "product_id": null,
+                  "product_revision": null,
+                  "rule_keyword": "",
+                  "reviewed": true,
+                  "confidence": 93,
+                  "bbox": {
+                    "x0": 90,
+                    "y0": 1382,
+                    "x1": 379,
+                    "y1": 1425
+                  },
+                  "recommendation": {
+                    "brand_id": "",
+                    "type_id": "",
+                    "brand": "산리오",
+                    "type": "문구",
+                    "reason": "상품명 키워드"
+                  },
+                  "similar": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "validation": [
+        {
+          "order": "",
+          "valid": false,
+          "error": "[\n  {\n    \"code\": \"custom\",\n    \"message\": \"Invalid input\",\n    \"path\": [\n      \"merchant\"\n    ]\n  },\n  {\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"type\": \"string\",\n    \"inclusive\": true,\n    \"exact\": false,\n    \"message\": \"String must contain at least 1 character(s)\",\n    \"path\": [\n      \"order_number\"\n    ]\n  },\n  {\n    \"validation\": \"regex\",\n    \"code\": \"invalid_string\",\n    \"message\": \"Invalid\",\n    \"path\": [\n      \"order_number\"\n    ]\n  },\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"number\",\n    \"received\": \"null\",\n    \"path\": [\n      \"total_minor\"\n    ],\n    \"message\": \"Expected number, received null\"\n  }\n]"
+        }
+      ]
+    },
+    {
+      "file": "statement.pdf",
+      "seconds": 0.435,
+      "expected": [
+        [
+          "Sample Keyring",
+          2,
+          6000
+        ]
+      ],
+      "actual": [
+        [
+          "Sample Keyring",
+          2,
+          6000
+        ]
+      ],
+      "exact": true,
+      "documents": [
+        {
+          "error": "",
+          "kind": "pdf",
+          "textPages": 1,
+          "ocrPages": 0,
+          "duplicatePages": 0,
+          "orders": [
+            {
+              "supplier_id": null,
+              "document_type": "pdf",
+              "tax_mode": "not_stated",
+              "tax_minor": null,
+              "supply_minor": null,
+              "other_minor": 0,
+              "edits": [],
+              "request_id": "7e93b5f1-c35c-4f8f-8240-f116eb3995e4",
+              "captures": [
+                "b9b6ce2806e4130d10fd7135965c9054a40473c3e433b6390d753a240338a7ef"
+              ],
+              "merchant": "ORBIT SAMPLE",
+              "order_number": "PDF-001",
+              "purchased_on": "2026-11-27",
+              "currency": "KRW",
+              "shipping_minor": 2500,
+              "discount_minor": 500,
+              "total_minor": 8000,
+              "krw_paid": null,
+              "exchange_rate": null,
+              "allocation": "value",
+              "received": false,
+              "rounding_confirmed": false,
+              "lines": [
+                {
+                  "name": "Sample Keyring",
+                  "sku": "",
+                  "supplier_product_id": "",
+                  "supply_minor": null,
+                  "tax_minor": null,
+                  "custom_discount_minor": null,
+                  "custom_shipping_minor": null,
+                  "custom_other_minor": null,
+                  "packaging_cost": null,
+                  "options": "Blue",
+                  "qty": 2,
+                  "paid_minor": 6000,
+                  "displayed_unit_minor": null,
+                  "item_discount_minor": null,
+                  "sale_price": null,
+                  "brand_id": "",
+                  "type_id": "",
+                  "product_id": null,
+                  "product_revision": null,
+                  "rule_keyword": "",
+                  "reviewed": true,
+                  "confidence": 100,
+                  "bbox": {
+                    "x0": 75,
+                    "y0": 605,
+                    "x1": 524.7675,
+                    "y1": 637.5
+                  },
+                  "recommendation": {
+                    "brand_id": "",
+                    "type_id": "",
+                    "brand": "",
+                    "type": "",
+                    "reason": "상품명 키워드"
+                  },
+                  "similar": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "validation": [
+        {
+          "order": "PDF-001",
+          "valid": true,
+          "total_krw": 8000,
+          "rounding_review": false
+        }
+      ]
+    },
+    {
+      "file": "multipage.pdf",
+      "seconds": 0.54,
+      "expected": [
+        [
+          "Sample Keyring",
+          2,
+          6000
+        ],
+        [
+          "Sample Pen",
+          1,
+          3000
+        ]
+      ],
+      "actual": [
+        [
+          "Sample Keyring",
+          2,
+          6000
+        ],
+        [
+          "Sample Pen",
+          1,
+          3000
+        ]
+      ],
+      "exact": true,
+      "documents": [
+        {
+          "error": "",
+          "kind": "pdf",
+          "textPages": 2,
+          "ocrPages": 0,
+          "duplicatePages": 1,
+          "orders": [
+            {
+              "supplier_id": null,
+              "document_type": "pdf",
+              "tax_mode": "not_stated",
+              "tax_minor": null,
+              "supply_minor": null,
+              "other_minor": 0,
+              "edits": [],
+              "request_id": "77bc9a07-0c03-40ce-a7c9-fe7b9d0bb500",
+              "captures": [
+                "5074301783aaa369ceaf42a37b4b904d93d616bd9174e4d12d2e40216a056457"
+              ],
+              "merchant": "ORBIT SAMPLE",
+              "order_number": "MULTI-001",
+              "purchased_on": "2026-11-27",
+              "currency": "KRW",
+              "shipping_minor": 2500,
+              "discount_minor": 500,
+              "total_minor": 11000,
+              "krw_paid": null,
+              "exchange_rate": null,
+              "allocation": "value",
+              "received": false,
+              "rounding_confirmed": false,
+              "lines": [
+                {
+                  "name": "Sample Keyring",
+                  "sku": "",
+                  "supplier_product_id": "",
+                  "supply_minor": null,
+                  "tax_minor": null,
+                  "custom_discount_minor": null,
+                  "custom_shipping_minor": null,
+                  "custom_other_minor": null,
+                  "packaging_cost": null,
+                  "options": "Blue",
+                  "qty": 2,
+                  "paid_minor": 6000,
+                  "displayed_unit_minor": null,
+                  "item_discount_minor": null,
+                  "sale_price": null,
+                  "brand_id": "",
+                  "type_id": "",
+                  "product_id": null,
+                  "product_revision": null,
+                  "rule_keyword": "",
+                  "reviewed": true,
+                  "confidence": 100,
+                  "bbox": {
+                    "x0": 75,
+                    "y0": 605,
+                    "x1": 524.7675,
+                    "y1": 637.5
+                  },
+                  "recommendation": {
+                    "brand_id": "",
+                    "type_id": "",
+                    "brand": "",
+                    "type": "",
+                    "reason": "상품명 키워드"
+                  },
+                  "similar": []
+                }
+              ]
+            },
+            {
+              "supplier_id": null,
+              "document_type": "pdf",
+              "tax_mode": "not_stated",
+              "tax_minor": null,
+              "supply_minor": null,
+              "other_minor": 0,
+              "edits": [],
+              "request_id": "b6b054c2-b46b-4724-8feb-bfb231b36216",
+              "captures": [
+                "5074301783aaa369ceaf42a37b4b904d93d616bd9174e4d12d2e40216a056457"
+              ],
+              "merchant": "ORBIT SAMPLE",
+              "order_number": "MULTI-001",
+              "purchased_on": "2026-11-27",
+              "currency": "KRW",
+              "shipping_minor": 2500,
+              "discount_minor": 500,
+              "total_minor": 11000,
+              "krw_paid": null,
+              "exchange_rate": null,
+              "allocation": "value",
+              "received": false,
+              "rounding_confirmed": false,
+              "lines": [
+                {
+                  "name": "Sample Pen",
+                  "sku": "",
+                  "supplier_product_id": "",
+                  "supply_minor": null,
+                  "tax_minor": null,
+                  "custom_discount_minor": null,
+                  "custom_shipping_minor": null,
+                  "custom_other_minor": null,
+                  "packaging_cost": null,
+                  "options": "Blue",
+                  "qty": 1,
+                  "paid_minor": 3000,
+                  "displayed_unit_minor": null,
+                  "item_discount_minor": null,
+                  "sale_price": null,
+                  "brand_id": "",
+                  "type_id": "",
+                  "product_id": null,
+                  "product_revision": null,
+                  "rule_keyword": "",
+                  "reviewed": true,
+                  "confidence": 100,
+                  "bbox": {
+                    "x0": 75,
+                    "y0": 605,
+                    "x1": 472.40999999999997,
+                    "y1": 637.5
+                  },
+                  "recommendation": {
+                    "brand_id": "",
+                    "type_id": "",
+                    "brand": "",
+                    "type": "",
+                    "reason": "상품명 키워드"
+                  },
+                  "similar": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "validation": [
+        {
+          "order": "MULTI-001",
+          "valid": true,
+          "total_krw": 11000,
+          "rounding_review": true
+        }
+      ]
+    },
+    {
+      "file": "receipt.png",
+      "seconds": 7.649,
+      "expected": [
+        [
+          "산리오 피규어",
+          1,
+          11000
+        ]
+      ],
+      "actual": [
+        [
+          "산리오 피규어",
+          1,
+          11000
+        ]
+      ],
+      "exact": true,
+      "documents": [
+        {
+          "error": "",
+          "kind": "image",
+          "textPages": null,
+          "ocrPages": null,
+          "duplicatePages": null,
+          "orders": [
+            {
+              "supplier_id": null,
+              "document_type": "image",
+              "tax_mode": "included",
+              "tax_minor": 1000,
+              "supply_minor": 10000,
+              "other_minor": 0,
+              "edits": [],
+              "request_id": "9450aec6-5e46-454d-8a42-66cfb926bb59",
+              "captures": [
+                "9fe52fbcb5812ecf5cc4fc9f3adcea29a0e6e092c7f1d9570181fa319cfa2843"
+              ],
+              "merchant": "ORBIT SAMPLE",
+              "order_number": "TAX-001",
+              "purchased_on": "2026-11-27",
+              "currency": "KRW",
+              "shipping_minor": 0,
+              "discount_minor": 1000,
+              "total_minor": 10000,
+              "krw_paid": null,
+              "exchange_rate": null,
+              "allocation": "value",
+              "received": false,
+              "rounding_confirmed": false,
+              "lines": [
+                {
+                  "name": "산리오 피규어",
+                  "sku": "",
+                  "supplier_product_id": "",
+                  "supply_minor": null,
+                  "tax_minor": null,
+                  "custom_discount_minor": null,
+                  "custom_shipping_minor": null,
+                  "custom_other_minor": null,
+                  "packaging_cost": null,
+                  "options": "핑크",
+                  "qty": 1,
+                  "paid_minor": 11000,
+                  "displayed_unit_minor": null,
+                  "item_discount_minor": null,
+                  "sale_price": null,
+                  "brand_id": "",
+                  "type_id": "",
+                  "product_id": null,
+                  "product_revision": null,
+                  "rule_keyword": "",
+                  "reviewed": true,
+                  "confidence": 93,
+                  "bbox": {
+                    "x0": 67,
+                    "y0": 841,
+                    "x1": 396,
+                    "y1": 873
+                  },
+                  "recommendation": {
+                    "brand_id": "",
+                    "type_id": "",
+                    "brand": "산리오",
+                    "type": "피규어",
+                    "reason": "상품명 키워드"
+                  },
+                  "similar": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "validation": [
+        {
+          "order": "TAX-001",
+          "valid": true,
+          "total_krw": 10000,
+          "rounding_review": false
+        }
+      ]
+    },
+    {
+      "file": "foreign.pdf",
+      "seconds": 0.349,
+      "expected": [
+        [
+          "Sample Keyring",
+          2,
+          2000
+        ]
+      ],
+      "actual": [
+        [
+          "Sample Keyring",
+          2,
+          2000
+        ]
+      ],
+      "exact": true,
+      "documents": [
+        {
+          "error": "",
+          "kind": "pdf",
+          "textPages": 1,
+          "ocrPages": 0,
+          "duplicatePages": 0,
+          "orders": [
+            {
+              "supplier_id": null,
+              "document_type": "pdf",
+              "tax_mode": "not_stated",
+              "tax_minor": null,
+              "supply_minor": null,
+              "other_minor": 0,
+              "edits": [],
+              "request_id": "98f1fdcd-3a8b-4f3b-abb2-8bb141b43b57",
+              "captures": [
+                "c89b5f272477140e77f07f143a49bee2e246a66100e360703caa3a8ed5c9a5fc"
+              ],
+              "merchant": "ORBIT SAMPLE",
+              "order_number": "FX-001",
+              "purchased_on": "2026-11-27",
+              "currency": "USD",
+              "shipping_minor": 300,
+              "discount_minor": 0,
+              "total_minor": 2300,
+              "krw_paid": null,
+              "exchange_rate": null,
+              "allocation": "value",
+              "received": false,
+              "rounding_confirmed": false,
+              "lines": [
+                {
+                  "name": "Sample Keyring",
+                  "sku": "",
+                  "supplier_product_id": "",
+                  "supply_minor": null,
+                  "tax_minor": null,
+                  "custom_discount_minor": null,
+                  "custom_shipping_minor": null,
+                  "custom_other_minor": null,
+                  "packaging_cost": null,
+                  "options": "Blue",
+                  "qty": 2,
+                  "paid_minor": 2000,
+                  "displayed_unit_minor": null,
+                  "item_discount_minor": null,
+                  "sale_price": null,
+                  "brand_id": "",
+                  "type_id": "",
+                  "product_id": null,
+                  "product_revision": null,
+                  "rule_keyword": "",
+                  "reviewed": true,
+                  "confidence": 100,
+                  "bbox": {
+                    "x0": 75,
+                    "y0": 605,
+                    "x1": 524.7675,
+                    "y1": 637.5
+                  },
+                  "recommendation": {
+                    "brand_id": "",
+                    "type_id": "",
+                    "brand": "",
+                    "type": "",
+                    "reason": "상품명 키워드"
+                  },
+                  "similar": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "validation": [
+        {
+          "order": "FX-001",
+          "valid": false,
+          "error": "실제 원화 결제금액 또는 확인한 환율이 필요합니다."
+        }
+      ]
+    },
+    {
+      "file": "wrong-quantity.png",
+      "seconds": 4.124,
+      "expected": [
+        [
+          "치이카와 아크릴 키링",
+          9,
+          6000
+        ],
+        [
+          "쿠로미 샤프",
+          1,
+          3000
+        ]
+      ],
+      "actual": [
+        [
+          "치이카와 아크릴 키링",
+          9,
+          6000
+        ],
+        [
+          "쿠로미 샤프",
+          1,
+          3000
+        ]
+      ],
+      "exact": true,
+      "documents": [
+        {
+          "error": "",
+          "kind": "image",
+          "textPages": null,
+          "ocrPages": null,
+          "duplicatePages": null,
+          "orders": [
+            {
+              "supplier_id": null,
+              "document_type": "image",
+              "tax_mode": "not_stated",
+              "tax_minor": null,
+              "supply_minor": null,
+              "other_minor": 0,
+              "edits": [],
+              "request_id": "c162122e-d73a-4506-8c4d-612eb788fef6",
+              "captures": [
+                "890f77243881c123dd31ea0653aec54e3c980040e92279fc9d676a2b3fa0b824"
+              ],
+              "merchant": "ORBIT SAMPLE",
+              "order_number": "WRONG-001",
+              "purchased_on": "2026-11-27",
+              "currency": "KRW",
+              "shipping_minor": 2500,
+              "discount_minor": 500,
+              "total_minor": 11000,
+              "krw_paid": null,
+              "exchange_rate": null,
+              "allocation": "value",
+              "received": false,
+              "rounding_confirmed": false,
+              "lines": [
+                {
+                  "name": "치이카와 아크릴 키링",
+                  "sku": "",
+                  "supplier_product_id": "",
+                  "supply_minor": null,
+                  "tax_minor": null,
+                  "custom_discount_minor": null,
+                  "custom_shipping_minor": null,
+                  "custom_other_minor": null,
+                  "packaging_cost": null,
+                  "options": "블루",
+                  "qty": 9,
+                  "paid_minor": 6000,
+                  "displayed_unit_minor": 3000,
+                  "item_discount_minor": 0,
+                  "sale_price": null,
+                  "brand_id": "",
+                  "type_id": "",
+                  "product_id": null,
+                  "product_revision": null,
+                  "rule_keyword": "",
+                  "reviewed": true,
+                  "confidence": 93,
+                  "bbox": {
+                    "x0": 67,
+                    "y0": 649,
+                    "x1": 510,
+                    "y1": 681
+                  },
+                  "recommendation": {
+                    "brand_id": "",
+                    "type_id": "",
+                    "brand": "치이카와",
+                    "type": "키링",
+                    "reason": "상품명 키워드"
+                  },
+                  "similar": []
+                },
+                {
+                  "name": "쿠로미 샤프",
+                  "sku": "",
+                  "supplier_product_id": "",
+                  "supply_minor": null,
+                  "tax_minor": null,
+                  "custom_discount_minor": null,
+                  "custom_shipping_minor": null,
+                  "custom_other_minor": null,
+                  "packaging_cost": null,
+                  "options": "블랙",
+                  "qty": 1,
+                  "paid_minor": 3000,
+                  "displayed_unit_minor": 3000,
+                  "item_discount_minor": 0,
+                  "sale_price": null,
+                  "brand_id": "",
+                  "type_id": "",
+                  "product_id": null,
+                  "product_revision": null,
+                  "rule_keyword": "",
+                  "reviewed": true,
+                  "confidence": 93,
+                  "bbox": {
+                    "x0": 67,
+                    "y0": 1033,
+                    "x1": 366,
+                    "y1": 1065
+                  },
+                  "recommendation": {
+                    "brand_id": "",
+                    "type_id": "",
+                    "brand": "산리오",
+                    "type": "문구",
+                    "reason": "상품명 키워드"
+                  },
+                  "similar": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "validation": [
+        {
+          "order": "WRONG-001",
+          "valid": false,
+          "error": "수량 × 표시단가 − 개별할인과 상품 금액이 다릅니다."
+        }
+      ]
+    },
+    {
+      "file": "supplier-a.xlsx",
+      "seconds": 0.037,
+      "expected": [
+        [
+          "치이카와 아크릴 키링",
+          2,
+          6000
+        ]
+      ],
+      "actual": [
+        [
+          "치이카와 아크릴 키링",
+          2,
+          6000
+        ]
+      ],
+      "exact": true,
+      "documents": [
+        {
+          "error": null,
+          "kind": "xlsx",
+          "textPages": null,
+          "ocrPages": null,
+          "duplicatePages": null,
+          "orders": [
+            {
+              "supplier_id": null,
+              "document_type": "xlsx",
+              "tax_mode": "not_stated",
+              "tax_minor": null,
+              "supply_minor": null,
+              "other_minor": 0,
+              "edits": [],
+              "request_id": "1c0f8136-2b3b-4cdb-8e35-3bb28af01857",
+              "captures": [
+                "df72b65036ca8dcd05bb52057efb96b0c438bac62c1a428ed9cb0ff3badd93b8"
+              ],
+              "merchant": "ORBIT SAMPLE",
+              "order_number": "XLS-A",
+              "purchased_on": "2026-11-27",
+              "currency": "KRW",
+              "shipping_minor": 2500,
+              "discount_minor": 500,
+              "total_minor": 8000,
+              "krw_paid": null,
+              "exchange_rate": null,
+              "allocation": "value",
+              "received": false,
+              "rounding_confirmed": false,
+              "lines": [
+                {
+                  "name": "치이카와 아크릴 키링",
+                  "sku": "TEST-K",
+                  "supplier_product_id": "",
+                  "options": "블루",
+                  "qty": 2,
+                  "paid_minor": 6000,
+                  "displayed_unit_minor": null,
+                  "item_discount_minor": null,
+                  "supply_minor": null,
+                  "tax_minor": null,
+                  "custom_discount_minor": null,
+                  "custom_shipping_minor": null,
+                  "custom_other_minor": null,
+                  "packaging_cost": null,
+                  "sale_price": null,
+                  "brand_id": "",
+                  "type_id": "",
+                  "product_id": null,
+                  "product_revision": null,
+                  "rule_keyword": "",
+                  "reviewed": true,
+                  "source_row": 2,
+                  "recommendation": {
+                    "brand_id": "",
+                    "type_id": "",
+                    "brand": "치이카와",
+                    "type": "키링",
+                    "reason": "상품명 키워드"
+                  },
+                  "similar": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "validation": [
+        {
+          "order": "XLS-A",
+          "valid": true,
+          "total_krw": 8000,
+          "rounding_review": false
+        }
+      ]
+    },
+    {
+      "file": "supplier-b.xlsx",
+      "seconds": 0.018,
+      "expected": [
+        [
+          "치이카와 아크릴 키링",
+          2,
+          6000
+        ]
+      ],
+      "actual": [
+        [
+          "치이카와 아크릴 키링",
+          2,
+          6000
+        ]
+      ],
+      "exact": true,
+      "documents": [
+        {
+          "error": null,
+          "kind": "xlsx",
+          "textPages": null,
+          "ocrPages": null,
+          "duplicatePages": null,
+          "orders": [
+            {
+              "supplier_id": null,
+              "document_type": "xlsx",
+              "tax_mode": "not_stated",
+              "tax_minor": null,
+              "supply_minor": null,
+              "other_minor": 0,
+              "edits": [],
+              "request_id": "17c74b57-a5f7-484b-9dfb-4d00507e4cc2",
+              "captures": [
+                "289a83da799723a5bc88e363d6cfbf20ddca3bd4a8acf44b2111b73baf713862"
+              ],
+              "merchant": "ORBIT SAMPLE",
+              "order_number": "XLS-B",
+              "purchased_on": "2026-11-27",
+              "currency": "KRW",
+              "shipping_minor": 2500,
+              "discount_minor": 500,
+              "total_minor": 8000,
+              "krw_paid": null,
+              "exchange_rate": null,
+              "allocation": "value",
+              "received": false,
+              "rounding_confirmed": false,
+              "lines": [
+                {
+                  "name": "치이카와 아크릴 키링",
+                  "sku": "TEST-K",
+                  "supplier_product_id": "",
+                  "options": "블루",
+                  "qty": 2,
+                  "paid_minor": 6000,
+                  "displayed_unit_minor": null,
+                  "item_discount_minor": null,
+                  "supply_minor": null,
+                  "tax_minor": null,
+                  "custom_discount_minor": null,
+                  "custom_shipping_minor": null,
+                  "custom_other_minor": null,
+                  "packaging_cost": null,
+                  "sale_price": null,
+                  "brand_id": "",
+                  "type_id": "",
+                  "product_id": null,
+                  "product_revision": null,
+                  "rule_keyword": "",
+                  "reviewed": true,
+                  "source_row": 2,
+                  "recommendation": {
+                    "brand_id": "",
+                    "type_id": "",
+                    "brand": "치이카와",
+                    "type": "키링",
+                    "reason": "상품명 키워드"
+                  },
+                  "similar": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "validation": [
+        {
+          "order": "XLS-B",
+          "valid": true,
+          "total_krw": 8000,
+          "rounding_review": false
+        }
+      ]
+    },
+    {
+      "file": "supplier-c.xlsx",
+      "seconds": 0.022,
+      "expected": [
+        [
+          "치이카와 아크릴 키링",
+          2,
+          6000
+        ],
+        [
+          "쿠로미 샤프",
+          2,
+          6000
+        ]
+      ],
+      "actual": [
+        [
+          "치이카와 아크릴 키링",
+          2,
+          6000
+        ],
+        [
+          "쿠로미 샤프",
+          2,
+          6000
+        ]
+      ],
+      "exact": true,
+      "documents": [
+        {
+          "error": null,
+          "kind": "xlsx",
+          "textPages": null,
+          "ocrPages": null,
+          "duplicatePages": null,
+          "orders": [
+            {
+              "supplier_id": null,
+              "document_type": "xlsx",
+              "tax_mode": "not_stated",
+              "tax_minor": null,
+              "supply_minor": null,
+              "other_minor": 0,
+              "edits": [],
+              "request_id": "dc09376a-6ee0-408a-bc7d-e117aa3360e7",
+              "captures": [
+                "261d2da3a58ed3f1621ca6bb8ca5f3e8bba7428896609d31241e9f2f5747826a"
+              ],
+              "merchant": "ORBIT SAMPLE",
+              "order_number": "XLS-C",
+              "purchased_on": "2026-11-27",
+              "currency": "KRW",
+              "shipping_minor": 2500,
+              "discount_minor": 500,
+              "total_minor": 8000,
+              "krw_paid": null,
+              "exchange_rate": null,
+              "allocation": "value",
+              "received": false,
+              "rounding_confirmed": false,
+              "lines": [
+                {
+                  "name": "치이카와 아크릴 키링",
+                  "sku": "TEST-K",
+                  "supplier_product_id": "",
+                  "options": "블루",
+                  "qty": 2,
+                  "paid_minor": 6000,
+                  "displayed_unit_minor": null,
+                  "item_discount_minor": null,
+                  "supply_minor": null,
+                  "tax_minor": null,
+                  "custom_discount_minor": null,
+                  "custom_shipping_minor": null,
+                  "custom_other_minor": null,
+                  "packaging_cost": null,
+                  "sale_price": null,
+                  "brand_id": "",
+                  "type_id": "",
+                  "product_id": null,
+                  "product_revision": null,
+                  "rule_keyword": "",
+                  "reviewed": true,
+                  "source_row": 2,
+                  "recommendation": {
+                    "brand_id": "",
+                    "type_id": "",
+                    "brand": "치이카와",
+                    "type": "키링",
+                    "reason": "상품명 키워드"
+                  },
+                  "similar": []
+                }
+              ]
+            },
+            {
+              "supplier_id": null,
+              "document_type": "xlsx",
+              "tax_mode": "not_stated",
+              "tax_minor": null,
+              "supply_minor": null,
+              "other_minor": 0,
+              "edits": [],
+              "request_id": "90563354-5e68-4ce3-a13b-cf5c16700c4c",
+              "captures": [
+                "261d2da3a58ed3f1621ca6bb8ca5f3e8bba7428896609d31241e9f2f5747826a"
+              ],
+              "merchant": "ORBIT SAMPLE",
+              "order_number": "XLS-C2",
+              "purchased_on": "2026-11-27",
+              "currency": "KRW",
+              "shipping_minor": 2500,
+              "discount_minor": 500,
+              "total_minor": 8000,
+              "krw_paid": null,
+              "exchange_rate": null,
+              "allocation": "value",
+              "received": false,
+              "rounding_confirmed": false,
+              "lines": [
+                {
+                  "name": "쿠로미 샤프",
+                  "sku": "TEST-K",
+                  "supplier_product_id": "",
+                  "options": "블루",
+                  "qty": 2,
+                  "paid_minor": 6000,
+                  "displayed_unit_minor": null,
+                  "item_discount_minor": null,
+                  "supply_minor": null,
+                  "tax_minor": null,
+                  "custom_discount_minor": null,
+                  "custom_shipping_minor": null,
+                  "custom_other_minor": null,
+                  "packaging_cost": null,
+                  "sale_price": null,
+                  "brand_id": "",
+                  "type_id": "",
+                  "product_id": null,
+                  "product_revision": null,
+                  "rule_keyword": "",
+                  "reviewed": true,
+                  "source_row": 2,
+                  "recommendation": {
+                    "brand_id": "",
+                    "type_id": "",
+                    "brand": "산리오",
+                    "type": "문구",
+                    "reason": "상품명 키워드"
+                  },
+                  "similar": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "validation": [
+        {
+          "order": "XLS-C",
+          "valid": true,
+          "total_krw": 8000,
+          "rounding_review": false
+        },
+        {
+          "order": "XLS-C2",
+          "valid": true,
+          "total_krw": 8000,
+          "rounding_review": false
+        }
+      ]
+    },
+    {
+      "file": "supplier.csv",
+      "seconds": 0.013,
+      "expected": [
+        [
+          "치이카와 아크릴 키링",
+          2,
+          6000
+        ]
+      ],
+      "actual": [
+        [
+          "치이카와 아크릴 키링",
+          2,
+          6000
+        ]
+      ],
+      "exact": true,
+      "documents": [
+        {
+          "error": null,
+          "kind": "csv",
+          "textPages": null,
+          "ocrPages": null,
+          "duplicatePages": null,
+          "orders": [
+            {
+              "supplier_id": null,
+              "document_type": "xlsx",
+              "tax_mode": "not_stated",
+              "tax_minor": null,
+              "supply_minor": null,
+              "other_minor": 0,
+              "edits": [],
+              "request_id": "7a93ae17-d03c-42c8-aa7e-ecabbc583b50",
+              "captures": [
+                "d6988cbbdac6af9740b92aed276f063820fc9b70a6f908eceace047c9c301300"
+              ],
+              "merchant": "ORBIT SAMPLE",
+              "order_number": "CSV-001",
+              "purchased_on": "2026-11-27",
+              "currency": "KRW",
+              "shipping_minor": 2500,
+              "discount_minor": 500,
+              "total_minor": 8000,
+              "krw_paid": null,
+              "exchange_rate": null,
+              "allocation": "value",
+              "received": false,
+              "rounding_confirmed": false,
+              "lines": [
+                {
+                  "name": "치이카와 아크릴 키링",
+                  "sku": "TEST-K",
+                  "supplier_product_id": "",
+                  "options": "블루",
+                  "qty": 2,
+                  "paid_minor": 6000,
+                  "displayed_unit_minor": null,
+                  "item_discount_minor": null,
+                  "supply_minor": null,
+                  "tax_minor": null,
+                  "custom_discount_minor": null,
+                  "custom_shipping_minor": null,
+                  "custom_other_minor": null,
+                  "packaging_cost": null,
+                  "sale_price": null,
+                  "brand_id": "",
+                  "type_id": "",
+                  "product_id": null,
+                  "product_revision": null,
+                  "rule_keyword": "",
+                  "reviewed": true,
+                  "source_row": 2,
+                  "recommendation": {
+                    "brand_id": "",
+                    "type_id": "",
+                    "brand": "치이카와",
+                    "type": "키링",
+                    "reason": "상품명 키워드"
+                  },
+                  "similar": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "validation": [
+        {
+          "order": "CSV-001",
+          "valid": true,
+          "total_krw": 8000,
+          "rounding_review": false
+        }
+      ]
+    }
+  ],
+  "page_errors": [],
+  "measurement": {
+    "documents": 12,
+    "rows": 17,
+    "fields": 51,
+    "correct": 51,
+    "field_accuracy": 1,
+    "scope": "Synthetic fixture name, quantity, paid amount only; not all document layouts or all metadata",
+    "human_seconds": null,
+    "time_saved_percent": null
+  }
+}

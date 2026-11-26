@@ -1,0 +1,12 @@
+{
+  "passed": 4,
+  "failed": 0,
+  "checks": [
+    "manual photo crop and privacy confirmation",
+    "only cropped PNG persisted; whole receipt absent from R2",
+    "source SHA256 exact after reread",
+    "image studio reuses internal photo and requires rights confirmation"
+  ],
+  "crop_sha256": "92dc0b86343146eb736321229831b76f93d3e5e19539697a3d6266d7ccb0fda8",
+  "execution": "Crop, save and SHA checks passed in full UI run. Studio verified in a fresh browser after correcting the test selector."
+}

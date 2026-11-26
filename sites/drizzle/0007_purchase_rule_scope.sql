@@ -1,0 +1,1 @@
+ALTER TABLE `purchase_rules` ADD `supplier_id` text;

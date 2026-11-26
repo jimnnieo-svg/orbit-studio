@@ -1,0 +1,10 @@
+{
+  "passed": 4,
+  "failed": 0,
+  "checks": [
+    "custom header mapping saved through UI",
+    "next two files reuse supplier mapping automatically",
+    "bulk sale price / margin suggestion requires apply",
+    "compact PC and mobile review; drafts do not change inventory"
+  ]
+}

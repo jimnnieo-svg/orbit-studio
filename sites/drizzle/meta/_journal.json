@@ -29,6 +29,34 @@
       "when": 1795713086766,
       "tag": "0003_visual_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1795717261496,
+      "tag": "0004_purchase_capture",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1795717485305,
+      "tag": "0005_purchase_suppliers",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1795717933421,
+      "tag": "0006_purchase_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1795718318899,
+      "tag": "0007_purchase_rule_scope",
+      "breakpoints": true
     }
   ]
 }

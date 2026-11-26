@@ -1,0 +1,38 @@
+▶ purchase amount rules and extraction
+  ✔ five items net 19500 yields unit 3900 and separate shipping (132.1657ms)
+  ✔ integer remainders preserve shared totals for value and quantity allocations (97.4537ms)
+  ✔ manual allocations must reconcile every shared component (1.6363ms)
+  ✔ included VAT not added twice; excluded VAT added once (2.6658ms)
+  ✔ foreign currency has no guessed exchange and exact won allocation (1.9305ms)
+  ✔ wrong quantity/price and final total rejected (2.7959ms)
+  ✔ Korean multi-item extract ignores personal lines, recognizes categories without inventing facts (76.9265ms)
+  ✔ supplier product ID suggests only matching supplier, no automatic binding (2.6916ms)
+  ✔ saved classification rule overrides generic keyword (1.6348ms)
+  ✔ spreadsheet aliases, totals exclusion, formula review and missing-column errors (145.3702ms)
+✔ purchase amount rules and extraction (495.6574ms)
+▶ purchase transactions, privacy, inventory and backup
+  ✔ atomic batch import creates products with zero available stock before arrival (2375.2852ms)
+  ✔ same document and same order number with another image both rejected (987.8314ms)
+  ✔ concurrent receipt is exactly once and replay restores no extra stock (1105.0085ms)
+  ✔ sell, new purchasing cost, and cancel preserve historical cost snapshot (2027.4574ms)
+  ✔ one document can atomically contain multiple distinct purchase orders (892.628ms)
+  ✔ mixed valid/invalid batch and duplicate rows never partially import (923.5372ms)
+  ✔ API rejects raw OCR/PII and unauthorized role; private files not stored (1914.9087ms)
+  ✔ supplier settings and Excel export persist without customer-order writes (473.3285ms)
+  ✔ split backup restores purchase documents, rules and receipt idempotency (9296.5469ms)
+✔ purchase transactions, privacy, inventory and backup (25541.6946ms)
+▶ purchase security, races and source image restrictions
+  ✔ concurrent imports for one hash commit exactly one product (1642.8427ms)
+  ✔ MD allowed, marketing and CS cannot access procurement cost/history (1487.4022ms)
+  ✔ supplier category rules remain scoped and optimistic edits reject stale data (1798.4391ms)
+  ✔ cropped image hash preserved, deduplicated, internal until explicit rights approval (2202.3011ms)
+  ✔ VAT inconsistency and unconfirmed foreign exchange reject before stock change (1031.2741ms)
+✔ purchase security, races and source image restrictions (12971.8611ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 48543.5789

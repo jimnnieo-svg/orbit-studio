@@ -1,0 +1,3 @@
+# Preserve synthetic fixture bytes and PDF offsets on Windows.
+tests/fixtures/purchases/* -text whitespace=cr-at-eol
+tests/fixtures/purchases/*.pdf binary

@@ -1,0 +1,67 @@
+[
+  {
+    "file": "expected.json",
+    "bytes": 1497,
+    "sha256": "6e649084308017f95d4712a14e83c1535d20e40cd2e1677a868003864868c025"
+  },
+  {
+    "file": "foreign.pdf",
+    "bytes": 920,
+    "sha256": "c89b5f272477140e77f07f143a49bee2e246a66100e360703caa3a8ed5c9a5fc"
+  },
+  {
+    "file": "multipage.pdf",
+    "bytes": 2125,
+    "sha256": "5074301783aaa369ceaf42a37b4b904d93d616bd9174e4d12d2e40216a056457"
+  },
+  {
+    "file": "receipt.png",
+    "bytes": 59295,
+    "sha256": "9fe52fbcb5812ecf5cc4fc9f3adcea29a0e6e092c7f1d9570181fa319cfa2843"
+  },
+  {
+    "file": "scanned.pdf",
+    "bytes": 126263,
+    "sha256": "1d289147e7d1160008a0189ba8d8a964ac350c18ab78edf164bb77b9384db519"
+  },
+  {
+    "file": "screenshot.png",
+    "bytes": 80485,
+    "sha256": "d1b66fa84e8a6de1cf4a702dc6d5383e18ef5c4a620be2e0bc9393f89dbe10ca"
+  },
+  {
+    "file": "statement.pdf",
+    "bytes": 921,
+    "sha256": "b9b6ce2806e4130d10fd7135965c9054a40473c3e433b6390d753a240338a7ef"
+  },
+  {
+    "file": "supplier-a.xlsx",
+    "bytes": 1415,
+    "sha256": "df72b65036ca8dcd05bb52057efb96b0c438bac62c1a428ed9cb0ff3badd93b8"
+  },
+  {
+    "file": "supplier-b.xlsx",
+    "bytes": 1328,
+    "sha256": "289a83da799723a5bc88e363d6cfbf20ddca3bd4a8acf44b2111b73baf713862"
+  },
+  {
+    "file": "supplier-c.xlsx",
+    "bytes": 1961,
+    "sha256": "261d2da3a58ed3f1621ca6bb8ca5f3e8bba7428896609d31241e9f2f5747826a"
+  },
+  {
+    "file": "supplier.csv",
+    "bytes": 253,
+    "sha256": "d6988cbbdac6af9740b92aed276f063820fc9b70a6f908eceace047c9c301300"
+  },
+  {
+    "file": "table.pdf",
+    "bytes": 1355,
+    "sha256": "1a0d05108c5d214c8176a21d91f49e5ed8227a5c53f6bd43559f86eb1662b49a"
+  },
+  {
+    "file": "wrong-quantity.png",
+    "bytes": 82514,
+    "sha256": "890f77243881c123dd31ea0653aec54e3c980040e92279fc9d676a2b3fa0b824"
+  }
+]

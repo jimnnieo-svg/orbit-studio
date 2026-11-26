@@ -1,3 +1,4 @@
+import {purchaseAPI} from './purchase-service';
 import {categoriesAPI,validateCatalogProduct} from './catalog';
 import {shopAPI,expireReservations} from './shop-service';
 import { z } from 'zod';
@@ -53,6 +54,7 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
  if(['backups','restores'].includes(path[0])){allow(actor,'admin');return await backupAPI(request,db,bucket,actor,path);}
  if(!['GET','HEAD'].includes(method)&&await db.prepare("SELECT 1 FROM restore_jobs WHERE status='staging'").first())throw new Fault(409,'복원이 진행 중입니다. 복원을 완료하거나 취소한 뒤 작업하세요.');
  await expireReservations(db);
+ if(path[0]==='purchases')return await purchaseAPI(request,db,actor,path);
  if(path[0]==='categories'&&method==='POST')return await categoriesAPI(request,db,actor);
  if(path[0]==='ax')return await axAPI(request,db,actor,path);
  if(path[0]==='members'){
@@ -71,8 +73,9 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
   data.template=data.templates[0]||{id:'brand',data:defaultTemplate,locked:0,version:0};delete data.templates;
   data.summary=data.sales.filter((s:any)=>s.status==='complete').reduce((a:any,s:any)=>({revenue:a.revenue+s.data.revenue,profit:a.profit+s.data.profit}),{revenue:0,profit:0});
   data.user=actor;data.categories=actor.role==='cs'?[]:(await db.prepare('SELECT * FROM catalog_categories ORDER BY name').all()).results;
+  const expected=actor.role==='admin'||actor.role==='md'?(await db.prepare("SELECT product_id,SUM(qty) qty FROM purchase_lines WHERE status='expected' GROUP BY product_id").all<any>()).results:[];
   const reservations=(await db.prepare('SELECT product_id,SUM(qty) qty FROM shop_reservations GROUP BY product_id').all<any>()).results;
-  for(const p of data.products){p.reserved=reservations.find(r=>r.product_id===p.id)?.qty||0;p.available=p.stock-p.reserved;}
+  for(const p of data.products){p.reserved=reservations.find(r=>r.product_id===p.id)?.qty||0;p.available=p.stock-p.reserved;p.expected=expected.find(r=>r.product_id===p.id)?.qty||0;}
 
   if(actor.role==='cs'){data.products=[];data.assets=[];data.sales=[];data.movements=[];data.drafts=[];data.summary={revenue:0,profit:0};}
   if(actor.role==='marketing'){for(const p of data.products)for(const k of ['purchase_cost','inbound_shipping_unit','packaging_cost','fee_bps'])delete p.data[k];data.sales=[];data.movements=[];data.summary={revenue:0,profit:0};data.assets=data.assets.map((a:any)=>({...a,data:{source_id:a.data.source_id}}));}
@@ -122,11 +125,18 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
   const object=await bucket.get(row.key);if(!object)throw new Fault(503,'사진 파일을 찾을 수 없습니다. 백업을 확인해 주세요.');
   return new Response(object.body,{headers:{'Content-Type':row.mime,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Disposition':`inline; filename="${row.id}.${row.mime==='image/png'?'png':row.mime==='image/jpeg'?'jpg':'webp'}"`,'X-Content-SHA256':row.hash}});
  }
+ if(path[0]==='assets'&&path[2]==='rights'&&method==='POST'){
+  allow(actor,'admin','md');const b=z.object({confirmed:z.literal(true)}).strict().parse(await json(request));
+  const row=await db.prepare("SELECT * FROM assets WHERE id=? AND kind='original'").bind(uid.parse(path[1])).first<any>();if(!row)throw new Fault(404,'원본 사진이 없습니다.');
+  const data=JSON.parse(row.data);if(data.source_class!=='purchase_capture')throw new Fault(400,'구매 캡처 사진이 아닙니다.');data.public_use_approved=b.confirmed;
+  await db.prepare('UPDATE assets SET data=? WHERE id=?').bind(JSON.stringify(data),row.id).run();return reply({ok:true});
+ }
  if(path[0]==='assets'&&method==='POST'){
   const productId=uid.parse(url.searchParams.get('product'));const p=await product(db,productId);const kind=z.enum(['original','mask','render','thumbnail']).parse(url.searchParams.get('kind'));
-  const meta:any={};
+  const meta:any=kind==='original'&&url.searchParams.get('capture')==='1'?{source_class:'purchase_capture',public_use_approved:false}:{};
   if(kind!=='original'){
    const source=await db.prepare("SELECT * FROM assets WHERE id=? AND product_id=? AND kind='original'").bind(uid.parse(url.searchParams.get('source')),productId).first<any>();if(!source)throw new Fault(400,'원본 사진이 필요합니다.');
+   if(kind!=='thumbnail'&&JSON.parse(source.data).source_class==='purchase_capture'&&!JSON.parse(source.data).public_use_approved)throw new Fault(403,'구매 캡처 사진은 내부 관리용입니다. 사용 권한을 확인한 뒤 제작을 승인하세요.');
    const object=await bucket.get(source.key);if(!object||await sha256(await object.arrayBuffer())!==source.hash)throw new Fault(409,'원본 사진 무결성 검사가 실패했습니다.');meta.source_id=source.id;meta.source_sha256=source.hash;
    if(kind==='render'){
     const t=await template(db);if(!t.locked||String(t.version)!==url.searchParams.get('version'))throw new Fault(409,'최신 디자인을 확정·잠근 후 제작해 주세요.');
@@ -152,7 +162,7 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
   } catch(error) { if(!dedup)await bucket.delete(key); throw error; } return reply({id,hash,kind,data:actor.role==='marketing'?{source_id:meta.source_id,mask_id:meta.mask_id}:meta},201);
  }
  if(path[0]==='backup'&&method==='GET'){
-  if(await db.prepare('SELECT 1 FROM catalog_categories LIMIT 1').first()||await db.prepare('SELECT 1 FROM ax_batches LIMIT 1').first()||await db.prepare('SELECT 1 FROM shop_orders LIMIT 1').first()||await db.prepare('SELECT 1 FROM shop_listings LIMIT 1').first())throw new Fault(409,'주문 이력을 포함하는 분할 백업을 사용하세요.');
+  if(await db.prepare('SELECT 1 FROM purchase_suppliers LIMIT 1').first()||await db.prepare('SELECT 1 FROM purchase_events LIMIT 1').first()||await db.prepare('SELECT 1 FROM purchase_orders LIMIT 1').first()||await db.prepare('SELECT 1 FROM purchase_rules LIMIT 1').first()||await db.prepare('SELECT 1 FROM catalog_categories LIMIT 1').first()||await db.prepare('SELECT 1 FROM ax_batches LIMIT 1').first()||await db.prepare('SELECT 1 FROM shop_orders LIMIT 1').first()||await db.prepare('SELECT 1 FROM shop_listings LIMIT 1').first())throw new Fault(409,'주문 이력을 포함하는 분할 백업을 사용하세요.');
   const results=await db.batch(tableNames.map(t=>db.prepare(`SELECT * FROM ${t}`)));const tables:any={};tableNames.forEach((t,i)=>tables[t]=results[i].results);
   if(tables.assets.reduce((a:number,r:any)=>a+r.size,0)>MAX_BACKUP)throw new Fault(413,'이 버전의 통합 백업 한도(사진 합계 12MB)를 초과했습니다. 저장소별 내보내기가 필요합니다.');
   const files:any[]=[];for(const asset of tables.assets){const obj=await bucket.get(asset.key);if(!obj)throw new Fault(409,'누락된 사진이 있어 백업을 중단했습니다.');const bytes=new Uint8Array(await obj.arrayBuffer());if(await sha256(bytes)!==asset.hash)throw new Fault(409,'사진 해시가 달라 백업을 중단했습니다.');let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));files.push({id:asset.id,base64:btoa(binary)});}
@@ -164,7 +174,7 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
   const files=new Map<string,Uint8Array>();let bytesTotal=0;
   for(const file of b.files){const bytes=Uint8Array.from(atob(file.base64),c=>c.charCodeAt(0));const asset=b.tables.assets.find((a:any)=>a.id===file.id);bytesTotal+=bytes.length;if(!asset||bytes.length!==asset.size||await sha256(bytes)!==asset.hash||imageMime(bytes)!==asset.mime)throw new Fault(400,'백업 사진의 무결성이 올바르지 않습니다.');files.set(file.id,bytes);}
   if(files.size!==b.tables.assets.length||bytesTotal>MAX_BACKUP)throw new Fault(400,'백업 사진이 누락되었거나 용량을 초과했습니다.');
-  if(await db.prepare('SELECT 1 FROM catalog_categories LIMIT 1').first())throw new Fault(409,'빈 저장소에서만 복원할 수 있습니다.');
+  if(await db.prepare('SELECT 1 FROM purchase_suppliers LIMIT 1').first()||await db.prepare('SELECT 1 FROM purchase_events LIMIT 1').first()||await db.prepare('SELECT 1 FROM purchase_orders LIMIT 1').first()||await db.prepare('SELECT 1 FROM purchase_rules LIMIT 1').first()||await db.prepare('SELECT 1 FROM catalog_categories LIMIT 1').first())throw new Fault(409,'빈 저장소에서만 복원할 수 있습니다.');
   for(const t of tableNames)if(await db.prepare(`SELECT 1 FROM ${t} LIMIT 1`).first())throw new Fault(409,'기존 자료를 보호하기 위해 빈 저장소에서만 복원할 수 있습니다.');
   const batch=[db.prepare('INSERT INTO restore_claims(id) VALUES(?)').bind(crypto.randomUUID())];
   for(const asset of b.tables.assets){asset.key=`restored/${crypto.randomUUID()}`;await bucket.put(asset.key,files.get(asset.id)!,{httpMetadata:{contentType:asset.mime}});}

@@ -1,0 +1,21 @@
+{
+  "checks": [
+    "supplier settings UI saved",
+    "3 Excel files / 2 sheets / 4 rows / existing category reuse / sale price only",
+    "atomic batch persisted; expected8 available0",
+    "bulk receiving updates stock exactly once",
+    "history Excel download",
+    "sale profit3000 estimate, stock deduction and cancellation restore",
+    "same file blocked after registration",
+    "explicit existing-product matching; no new duplicate product",
+    "reload preserves history, stock and supplier settings",
+    "real browser Korean screenshot OCR",
+    "wrong quantity blocks saving and remains editable",
+    "mobile390px upload, review controls, no horizontal overflow"
+  ],
+  "passed": 12,
+  "failed": 0,
+  "three_excel_ui_seconds": 4.994,
+  "timing_scope": "Playwright selection of 3 files through parsing, 4 sale-price entries, screenshot and batch save; not human labor time",
+  "page_errors": []
+}

@@ -27,3 +27,5 @@ export * from './ax-schema';
 export * from './shop-schema';
 
 export * from './catalog-schema';
+
+export * from './purchase-schema';

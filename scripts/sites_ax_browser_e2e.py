@@ -33,7 +33,7 @@ def main():
   assert not api('ax/orders'),'Use an isolated preview without prior AX orders'
   nav('상품 · 옵션')
   for sku,name,option,stock,price in [('BLUE','가상 블루 파우치','블루',5,3000),('PINK','가상 핑크 파우치','핑크',3,5000)]:
-   nav('상품 · 옵션');p.get_by_role('button',name='상품 등록',exact=True).click()
+   nav('상품 · 옵션');p.get_by_role('button',name='직접 등록',exact=True).click()
    for label,value in {'상품명':name,'상품코드':sku,'옵션':option,'상태':'가상 새 상품','배송 조건':'택배','판매가 (원)':price,'개당 매입가':1200,'개당 사입 배송비':150,'개당 포장비':100,'수수료 (1% = 100)':300,'초기 재고':stock}.items():p.get_by_label(label,exact=True).fill(str(value))
    p.get_by_role('button',name='상품 저장',exact=True).click();expect(p.get_by_role('heading',name=name,exact=True)).to_be_visible()
   checks.append('가상 상품 2개·옵션·원가·초기 재고 등록')
@@ -75,7 +75,7 @@ def main():
    if role=='marketing':
     expect(p.get_by_role('button',name='주문 · 정산',exact=True)).to_have_count(0);nav('상품 · 옵션');p.get_by_label('가상 블루 파우치 자료 선택').check()
     with p.expect_download() as event:p.get_by_role('button',name='선택 상품 · 콘텐츠 Excel').click()
-    event.value.delete();expect(p.get_by_role('button',name='상품 등록',exact=True)).not_to_be_visible()
+    event.value.delete();expect(p.get_by_role('button',name='직접 등록',exact=True)).not_to_be_visible()
    if role=='cs':
     nav('주문 · 정산');p.get_by_label('주문번호 검색').fill('A001');p.get_by_role('button',name='조회',exact=True).click();expect(p.locator('#ax-orders-body tr')).to_have_count(1);expect(p.get_by_role('button',name='실정산 입력')).to_have_count(0)
    denied=p.request.post(BASE+'/api/backups',data={},headers={'X-Orbit-Request':'1','X-Orbit-Demo-Role':role});assert denied.status==403

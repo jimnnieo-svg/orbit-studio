@@ -20,7 +20,7 @@ def main():
         page=context.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
         page.goto(BASE);expect(page.get_by_role('link',name='ChatGPT로 로그인')).to_be_visible()
         assert page.request.get(BASE+'/api/state').status==401
-        page.get_by_role('link',name='ChatGPT로 로그인').click();page.get_by_role('button',name='상품 · 옵션',exact=True).click();expect(page.get_by_role('button',name='상품 등록',exact=True)).to_be_visible(timeout=30000)
+        page.get_by_role('link',name='ChatGPT로 로그인').click();page.get_by_role('button',name='상품 · 옵션',exact=True).click();expect(page.get_by_role('button',name='직접 등록',exact=True)).to_be_visible(timeout=30000)
         state=page.request.get(BASE+'/api/state').json()
         if '--reconnect' in sys.argv:
             assert len(state['products'])==1 and state['products'][0]['stock']==3
@@ -42,7 +42,7 @@ def main():
             report['passed']=len(report['checks']);(EVIDENCE/'sites-browser-results.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8');print(json.dumps(report,ensure_ascii=False,indent=2));browser.close();return
         assert not state['products'],'Refusing to modify a nonempty preview DB'
         checks.append('비로그인 API 401 / 공식 로컬 로그인 후 관리자 화면 접근')
-        page.get_by_role('button',name='상품 등록',exact=True).click()
+        page.get_by_role('button',name='직접 등록',exact=True).click()
         for label,value in {'상품명':'ORBIT 가상 핑크 파우치','상품코드':'SIM-PINK','옵션':'핑크 · 테스트용','상태':'가상 새 상품','입력한 실측':'입력 테스트 20 × 15cm','배송 조건':'택배 · 3,000원','판매가 (원)':'3000','개당 매입가':'1200','개당 사입 배송비':'150','개당 포장비':'100','수수료 (1% = 100)':'300','초기 재고':'3'}.items():page.get_by_label(label,exact=True).fill(value)
         page.get_by_role('button',name='상품 저장',exact=True).click();expect(page.get_by_role('heading',name='ORBIT 가상 핑크 파우치')).to_be_visible()
         checks.append('상품·옵션·검증된 치수·원가 입력 및 D1 저장')
