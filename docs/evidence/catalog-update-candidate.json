@@ -1,0 +1,14 @@
+{
+  "source_tree": "36c38a19f800ae152fb9354096b26163ba235cd5",
+  "worker_entry": "sites/dist/server/index.js",
+  "worker_sha256": "face642fbe5a1b22cddb805cbcad5a052aa61a418008369045adbb8a2ddf37e3",
+  "migration": "0003_visual_catalog.sql",
+  "migration_sha256": "43c4f97ad5828fa5dc28bc56587ddd0b8fb6ca877b78ae23e3dce6ff713b3811",
+  "d1_binding": "DB",
+  "r2_binding": "BUCKET",
+  "existing_site_identity_preserved": true,
+  "remote_version_saved": false,
+  "deployed": false,
+  "github_pushed": false,
+  "next_step": "After review/authorization, sync exact source using official Sites helper, save candidate and deploy owner-private with existing env revision; inspect additive migration and authenticated hosted flow."
+}

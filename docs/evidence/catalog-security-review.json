@@ -1,0 +1,9 @@
+{
+  "scope": "Only this feature source, synthetic tests, docs and browser evidence",
+  "files_reviewed": 31,
+  "credential_pattern_findings": [],
+  "pii_review": "Only synthetic fixture phone/address and local mock account; no real photos or customer data. Screenshot review performed. Pattern checks are not a guarantee of absence.",
+  "source_preservation": true,
+  "github_push": false,
+  "sites_publish": false
+}

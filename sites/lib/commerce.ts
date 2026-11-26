@@ -2,6 +2,8 @@ import { z } from 'zod';
 export class Fault extends Error { constructor(public status: number, message: string) { super(message); } }
 export const money = z.number().int().min(0).max(100000000);
 export const productInput = z.object({
+ brand_id:z.string().uuid().or(z.literal('')).default(''), type_id:z.string().uuid().or(z.literal('')).default(''), archived:z.boolean().default(false), low_stock_threshold:z.number().int().min(0).max(100000).default(3),
+ photo_ids:z.array(z.string().uuid()).max(30).refine(a=>new Set(a).size===a.length).optional(), primary_photo:z.string().uuid().nullable().optional(),
  name:z.string().trim().min(1).max(120), sku:z.string().max(80).default(''), options:z.string().max(500).default(''),
  condition:z.string().max(300).default(''), measurements:z.string().max(500).default(''), delivery_terms:z.string().max(500).default(''), notes:z.string().max(2000).default(''),
  sale_price:money, purchase_cost:money.default(0), inbound_shipping_unit:money.default(0), packaging_cost:money.default(0),

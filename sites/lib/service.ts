@@ -1,3 +1,4 @@
+import {categoriesAPI,validateCatalogProduct} from './catalog';
 import {shopAPI,expireReservations} from './shop-service';
 import { z } from 'zod';
 import {authorize,allow,reply as accessReply,boundedJSON} from './access';
@@ -52,6 +53,7 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
  if(['backups','restores'].includes(path[0])){allow(actor,'admin');return await backupAPI(request,db,bucket,actor,path);}
  if(!['GET','HEAD'].includes(method)&&await db.prepare("SELECT 1 FROM restore_jobs WHERE status='staging'").first())throw new Fault(409,'복원이 진행 중입니다. 복원을 완료하거나 취소한 뒤 작업하세요.');
  await expireReservations(db);
+ if(path[0]==='categories'&&method==='POST')return await categoriesAPI(request,db,actor);
  if(path[0]==='ax')return await axAPI(request,db,actor,path);
  if(path[0]==='members'){
   allow(actor,'admin');
@@ -64,21 +66,24 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
  if(path[0]==='state'){}else if(path[0]==='assets'||path[0]==='drafts')allow(actor,'admin','md','marketing');else if(path[0]==='products'||path[0]==='stock'||path[0]==='sales')allow(actor,'admin','md');else allow(actor,'admin');
 
  if(method==='GET'&&path[0]==='state') {
-  const results=await db.batch(tableNames.map(t=>db.prepare(`SELECT * FROM ${t} ORDER BY rowid DESC`)));
+  const results=await db.batch(tableNames.map(t=>db.prepare(`SELECT * FROM ${t} ORDER BY ${t==='products'?'created DESC,id DESC':'rowid DESC'}`)));
   const data:any={};tableNames.forEach((t,i)=>{data[t]=results[i].results.map((r:any)=>r.data?decode(r):r);});
   data.template=data.templates[0]||{id:'brand',data:defaultTemplate,locked:0,version:0};delete data.templates;
   data.summary=data.sales.filter((s:any)=>s.status==='complete').reduce((a:any,s:any)=>({revenue:a.revenue+s.data.revenue,profit:a.profit+s.data.profit}),{revenue:0,profit:0});
-  data.user=actor;
+  data.user=actor;data.categories=actor.role==='cs'?[]:(await db.prepare('SELECT * FROM catalog_categories ORDER BY name').all()).results;
+  const reservations=(await db.prepare('SELECT product_id,SUM(qty) qty FROM shop_reservations GROUP BY product_id').all<any>()).results;
+  for(const p of data.products){p.reserved=reservations.find(r=>r.product_id===p.id)?.qty||0;p.available=p.stock-p.reserved;}
+
   if(actor.role==='cs'){data.products=[];data.assets=[];data.sales=[];data.movements=[];data.drafts=[];data.summary={revenue:0,profit:0};}
   if(actor.role==='marketing'){for(const p of data.products)for(const k of ['purchase_cost','inbound_shipping_unit','packaging_cost','fee_bps'])delete p.data[k];data.sales=[];data.movements=[];data.summary={revenue:0,profit:0};data.assets=data.assets.map((a:any)=>({...a,data:{source_id:a.data.source_id}}));}
   return reply(data);
  }
  if(path[0]==='products'&&method==='POST'){
-  const {stock,...rest}=await json(request);const p=productInput.parse(rest);z.number().int().min(0).max(1000000).parse(stock);
+  const {stock,...rest}=await json(request);const p=productInput.parse(rest);await validateCatalogProduct(db,p);z.number().int().min(0).max(1000000).parse(stock);
   const id=crypto.randomUUID();await db.prepare('INSERT INTO products(id,data,stock,created) VALUES(?,?,?,?)').bind(id,JSON.stringify(p),stock,now()).run();return reply(await product(db,id),201);
  }
  if(path[0]==='products'&&path[1]&&method==='PUT'){
-  const {revision,...body}=await json(request);const p=productInput.parse(body);z.number().int().positive().parse(revision);
+  const {revision,...body}=await json(request);const p=productInput.parse(body);await validateCatalogProduct(db,p,path[1]);z.number().int().positive().parse(revision);
   const r=await db.prepare('UPDATE products SET data=?,revision=revision+1 WHERE id=? AND revision=?').bind(JSON.stringify(p),uid.parse(path[1]),revision).run();
   if(!r.meta.changes)throw new Fault(409,'다른 작업에서 상품이 변경되었습니다. 새로 불러와 주세요.');return reply(await product(db,path[1]));
  }
@@ -90,7 +95,7 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
  }
  if(path[0]==='sales'&&!path[1]&&method==='POST'){
   const b=saleInput.parse(await json(request));const old=await sameRetry(db,b.id,'sales',b);if(old)return reply(decode(old));
-  const p=await product(db,b.product_id);const data={...financials(p.data,b),request:b,product:p.data};
+  const p=await product(db,b.product_id);if(p.data.archived)throw new Fault(409,'보관한 상품은 판매할 수 없습니다.');const data={...financials(p.data,b),request:b,product:p.data};
   const result=await db.prepare("INSERT OR IGNORE INTO sales(id,product_id,qty,data,status,created) SELECT ?,id,?,?,'complete',? FROM products WHERE id=? AND stock>=? AND revision=?").bind(b.id,b.qty,JSON.stringify(data),now(),b.product_id,b.qty,p.revision).run();
   const retry=await sameRetry(db,b.id,'sales',b);if(!retry||!result.success)throw new Fault(409,'재고가 부족하거나 상품이 변경되었습니다. 확인 후 다시 판매해 주세요.');return reply(decode(retry),201);
  }
@@ -118,7 +123,7 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
   return new Response(object.body,{headers:{'Content-Type':row.mime,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Disposition':`inline; filename="${row.id}.${row.mime==='image/png'?'png':row.mime==='image/jpeg'?'jpg':'webp'}"`,'X-Content-SHA256':row.hash}});
  }
  if(path[0]==='assets'&&method==='POST'){
-  const productId=uid.parse(url.searchParams.get('product'));const p=await product(db,productId);const kind=z.enum(['original','mask','render']).parse(url.searchParams.get('kind'));
+  const productId=uid.parse(url.searchParams.get('product'));const p=await product(db,productId);const kind=z.enum(['original','mask','render','thumbnail']).parse(url.searchParams.get('kind'));
   const meta:any={};
   if(kind!=='original'){
    const source=await db.prepare("SELECT * FROM assets WHERE id=? AND product_id=? AND kind='original'").bind(uid.parse(url.searchParams.get('source')),productId).first<any>();if(!source)throw new Fault(400,'원본 사진이 필요합니다.');
@@ -129,20 +134,25 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
     if(String(p.revision)!==url.searchParams.get('revision'))throw new Fault(409,'상품 정보가 변경되었습니다. 새로 불러온 뒤 제작해 주세요.');
     const maskObject=await bucket.get(mask.key);if(!maskObject||await sha256(await maskObject.arrayBuffer())!==mask.hash)throw new Fault(409,'보정본 무결성 검사가 실패했습니다.');
     meta.product_revision=p.revision;meta.template=t;meta.product=p.data;meta.mask_id=mask.id;meta.mask_sha256=mask.hash;
-   }else meta.reviewed=true;
+   }else if(kind==='mask')meta.reviewed=true;
   }
   const bytes=await limitedBytes(request,MAX_FILE),mime=imageMime(bytes);if(kind!=='original'&&mime!=='image/png')throw new Fault(400,'보정·완성 이미지는 PNG만 지원합니다.');
-  const id=crypto.randomUUID(),hash=await sha256(bytes),key=`${kind}/${id}`;await bucket.put(key,bytes,{httpMetadata:{contentType:mime}});
+  if(kind==='thumbnail'){const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);if(bytes.length>256*1024||bytes.length<24||view.getUint32(16)>320||view.getUint32(20)>320||!view.getUint32(16)||!view.getUint32(20))throw new Fault(400,'썸네일은 320px·256KB 이하 PNG만 지원합니다.');}
+  const hash=await sha256(bytes),dedup=kind==='original'||kind==='thumbnail';
+  const digest=await sha256(new TextEncoder().encode(productId+kind+(meta.source_id||'')+hash));
+  const id=dedup?`${digest.slice(0,8)}-${digest.slice(8,12)}-4${digest.slice(13,16)}-8${digest.slice(17,20)}-${digest.slice(20,32)}`:crypto.randomUUID();
+  const existing=kind==='original'?await db.prepare("SELECT * FROM assets WHERE product_id=? AND kind='original' AND hash=? ORDER BY created LIMIT 1").bind(productId,hash).first<any>():await db.prepare('SELECT * FROM assets WHERE id=?').bind(id).first<any>();if(existing){const stored=await bucket.get(existing.key);if(!stored||await sha256(await stored.arrayBuffer())!==hash)throw new Fault(409,'기존 사진의 무결성을 확인할 수 없습니다. 백업을 확인해 주세요.');return reply({id:existing.id,hash,kind,data:JSON.parse(existing.data)},200);}
+  const key=`${kind}/${id}`;await bucket.put(key,bytes,{httpMetadata:{contentType:mime}});
   try {
    const values=[id,productId,kind,key,hash,mime,bytes.length,JSON.stringify(meta),now()];
    const statement=kind==='render'
     ?db.prepare("INSERT INTO assets(id,product_id,kind,key,hash,mime,size,data,created) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM products WHERE id=? AND revision=?) AND EXISTS(SELECT 1 FROM templates WHERE id='brand' AND locked=1 AND version=?)").bind(...values,productId,p.revision,meta.template.version)
-    :db.prepare('INSERT INTO assets(id,product_id,kind,key,hash,mime,size,data,created) VALUES(?,?,?,?,?,?,?,?,?)').bind(...values);
-   const saved=await statement.run();if(!saved.meta.changes)throw new Fault(409,'상품 또는 디자인이 변경되었습니다. 새로 제작해 주세요.');
-  } catch(error) { await bucket.delete(key); throw error; } return reply({id,hash,kind,data:actor.role==='marketing'?{source_id:meta.source_id,mask_id:meta.mask_id}:meta},201);
+    :db.prepare('INSERT OR IGNORE INTO assets(id,product_id,kind,key,hash,mime,size,data,created) VALUES(?,?,?,?,?,?,?,?,?)').bind(...values);
+   const saved=await statement.run();if(!saved.meta.changes&&!dedup)throw new Fault(409,'상품 또는 디자인이 변경되었습니다. 새로 제작해 주세요.');
+  } catch(error) { if(!dedup)await bucket.delete(key); throw error; } return reply({id,hash,kind,data:actor.role==='marketing'?{source_id:meta.source_id,mask_id:meta.mask_id}:meta},201);
  }
  if(path[0]==='backup'&&method==='GET'){
-  if(await db.prepare('SELECT 1 FROM ax_batches LIMIT 1').first()||await db.prepare('SELECT 1 FROM shop_orders LIMIT 1').first()||await db.prepare('SELECT 1 FROM shop_listings LIMIT 1').first())throw new Fault(409,'주문 이력을 포함하는 분할 백업을 사용하세요.');
+  if(await db.prepare('SELECT 1 FROM catalog_categories LIMIT 1').first()||await db.prepare('SELECT 1 FROM ax_batches LIMIT 1').first()||await db.prepare('SELECT 1 FROM shop_orders LIMIT 1').first()||await db.prepare('SELECT 1 FROM shop_listings LIMIT 1').first())throw new Fault(409,'주문 이력을 포함하는 분할 백업을 사용하세요.');
   const results=await db.batch(tableNames.map(t=>db.prepare(`SELECT * FROM ${t}`)));const tables:any={};tableNames.forEach((t,i)=>tables[t]=results[i].results);
   if(tables.assets.reduce((a:number,r:any)=>a+r.size,0)>MAX_BACKUP)throw new Fault(413,'이 버전의 통합 백업 한도(사진 합계 12MB)를 초과했습니다. 저장소별 내보내기가 필요합니다.');
   const files:any[]=[];for(const asset of tables.assets){const obj=await bucket.get(asset.key);if(!obj)throw new Fault(409,'누락된 사진이 있어 백업을 중단했습니다.');const bytes=new Uint8Array(await obj.arrayBuffer());if(await sha256(bytes)!==asset.hash)throw new Fault(409,'사진 해시가 달라 백업을 중단했습니다.');let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));files.push({id:asset.id,base64:btoa(binary)});}
@@ -154,6 +164,7 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
   const files=new Map<string,Uint8Array>();let bytesTotal=0;
   for(const file of b.files){const bytes=Uint8Array.from(atob(file.base64),c=>c.charCodeAt(0));const asset=b.tables.assets.find((a:any)=>a.id===file.id);bytesTotal+=bytes.length;if(!asset||bytes.length!==asset.size||await sha256(bytes)!==asset.hash||imageMime(bytes)!==asset.mime)throw new Fault(400,'백업 사진의 무결성이 올바르지 않습니다.');files.set(file.id,bytes);}
   if(files.size!==b.tables.assets.length||bytesTotal>MAX_BACKUP)throw new Fault(400,'백업 사진이 누락되었거나 용량을 초과했습니다.');
+  if(await db.prepare('SELECT 1 FROM catalog_categories LIMIT 1').first())throw new Fault(409,'빈 저장소에서만 복원할 수 있습니다.');
   for(const t of tableNames)if(await db.prepare(`SELECT 1 FROM ${t} LIMIT 1`).first())throw new Fault(409,'기존 자료를 보호하기 위해 빈 저장소에서만 복원할 수 있습니다.');
   const batch=[db.prepare('INSERT INTO restore_claims(id) VALUES(?)').bind(crypto.randomUUID())];
   for(const asset of b.tables.assets){asset.key=`restored/${crypto.randomUUID()}`;await bucket.put(asset.key,files.get(asset.id)!,{httpMetadata:{contentType:asset.mime}});}
@@ -173,13 +184,13 @@ export function validateBackup(raw:unknown):any {
  const schema=z.object({format:z.literal('orbit-sites'),version:z.literal(1),created:time,tables:z.object({
   products:z.array(row.extend({data:jsonString,stock:z.number().int().nonnegative().max(10000000),revision:z.number().int().positive(),created:time}).strict()).max(5000),
   templates:z.array(z.object({id:z.literal('brand'),data:jsonString,locked:z.union([z.literal(0),z.literal(1)]),version:z.number().int().positive()}).strict()).max(1),
-  assets:z.array(row.extend({product_id:uid,kind:z.enum(['original','mask','render']),key:z.string().max(200),hash:z.string().regex(/^[0-9a-f]{64}$/),mime:z.enum(['image/png','image/jpeg','image/webp']),size:z.number().int().min(1).max(MAX_FILE),data:jsonString,created:time}).strict()).max(1000),
+  assets:z.array(row.extend({product_id:uid,kind:z.enum(['original','mask','render','thumbnail']),key:z.string().max(200),hash:z.string().regex(/^[0-9a-f]{64}$/),mime:z.enum(['image/png','image/jpeg','image/webp']),size:z.number().int().min(1).max(MAX_FILE),data:jsonString,created:time}).strict()).max(1000),
   sales:z.array(row.extend({product_id:uid,qty:z.number().int().positive(),data:jsonString,status:z.enum(['complete','cancelled']),created:time}).strict()).max(5000),
   movements:z.array(row.extend({product_id:uid,qty:z.number().int(),reason:z.string().max(120),created:time}).strict()).max(10000),
   drafts:z.array(row.extend({product_id:uid,channel:z.enum(['당근','번개장터','스마트스토어']),body:z.string().max(10000),created:time}).strict()).max(5000)
  }).strict(),files:z.array(z.object({id:uid,base64:z.string().max(9*1024*1024)}).strict()).max(1000)}).strict();
  const b=schema.parse(raw);
- for(const p of b.tables.products)productInput.parse(JSON.parse(p.data));
+ for(const p of b.tables.products){const d=productInput.parse(JSON.parse(p.data));if(d.primary_photo&&!d.photo_ids?.includes(d.primary_photo))throw new Fault(400,'대표 사진 연결 오류입니다.');for(const id of d.photo_ids||[])if(!b.tables.assets.some((a:any)=>a.id===id&&a.product_id===p.id&&a.kind==='original'))throw new Fault(400,'상품 사진 연결 오류입니다.');}
  for(const t of b.tables.templates)templateInput.parse(JSON.parse(t.data));
  for(const s of b.tables.sales){const d=JSON.parse(s.data);const request=saleInput.parse(d.request),p=productInput.parse(d.product);if(request.id!==s.id||request.product_id!==s.product_id||request.qty!==s.qty)throw new Fault(400,'판매 정보가 일치하지 않습니다.');const f=financials(p,request);for(const key of Object.keys(f) as (keyof typeof f)[])if(f[key]!==d[key])throw new Fault(400,'판매 수익 정보가 일치하지 않습니다.');}
  const ids=new Set(b.tables.assets.map(a=>a.id));if(new Set(b.files.map(f=>f.id)).size!==b.files.length)throw new Fault(400,'중복된 백업 파일입니다.');

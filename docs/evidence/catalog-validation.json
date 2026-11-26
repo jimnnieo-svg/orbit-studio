@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-27",
+  "base": "6c5b2d97dff98ccf46bcd2670898205ba74feaac",
+  "branch": "codex/orbit-visual-inventory",
+  "python": {
+    "passed": 70,
+    "skipped": 3,
+    "failed": 0,
+    "seconds": 148.4
+  },
+  "sites": {
+    "runner_passed": 83,
+    "parent_groups": 6,
+    "leaf_cases": 77,
+    "failed": 0,
+    "seconds": 145.9170517
+  },
+  "browser_results": "catalog-browser-results.json",
+  "typescript": "passed, exit 0",
+  "worker_build": "passed, all five build phases, latest integrity guard and additive migration present",
+  "deployment": "prepared locally only; existing live version2 preserved",
+  "paid_services": false,
+  "manual_time_seconds": null,
+  "savings_rate": null,
+  "browser": {
+    "passed_groups": 14,
+    "failed": 0,
+    "page_errors": 0,
+    "restart_persistence": true,
+    "mobile_emulation_width": 390,
+    "physical_phone": false
+  }
+}

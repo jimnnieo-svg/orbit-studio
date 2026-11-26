@@ -1,0 +1,28 @@
+{
+  "passed_groups": 14,
+  "failed": 0,
+  "checks": [
+    "사용자 정의 브랜드·중분류 UI 등록 / D1 영구 저장",
+    "상품 등록과 동시에 사진2장·원본 SHA-256·별도 썸네일 저장",
+    "대표 사진 변경·사진 순서 변경·새로 읽은 DB 일치",
+    "사진 교체·연결 삭제·동일 파일 재선택 중복 방지 / 기존 원본3장 보존",
+    "목록형 기본·카드형 전환·새로고침 시 선택 모드 유지",
+    "브랜드·중분류·코드·옵션 통합 검색 / 품절·부족 필터 / 가격 정렬",
+    "공통 재고 목록·더보기 입고·선택 상품 판매·취소 후 재고8→7→8",
+    "대표 원본 재업로드 없이 스튜디오 재사용·누끼·잠긴 템플릿 합성·판매글",
+    "명시적으로 승인한 완성 사진만 고객 노출 / 원본 차단 / 예약 재고와 판매 가능 수량",
+    "390px 모바일 썸네일68px·사진 촬영 입력·가로 넘침 없음 / 재로그인 후 사진·분류·보기 유지",
+    "서버 재시작·새 로그인 후 사진·재고·분류 보존 / 목록 요청은 썸네일만 사용",
+    "실제 DataTransfer 드래그앤드롭 / 동일 사진 재선택도 R2·DB 객체 증가 없음",
+    "분류 이름 수정 즉시 목록 갱신 / 더보기 보관·보관 해제 / 최종 PC·모바일 화면 재검수",
+    "최종 모바일 접이식 필터·검색 조합 / 첫 상품430px 이내 / PC·모바일 재캡처"
+  ],
+  "browser_errors": [],
+  "environment": "isolated local Sites D1/R2; loopback mock sign-in, no Google authentication",
+  "desktop": 1440,
+  "mobile_emulation": 390,
+  "physical_phone": false,
+  "published": false,
+  "server_restart_persistence": true,
+  "thumbnail_requests_only": true
+}

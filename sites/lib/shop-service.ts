@@ -37,7 +37,7 @@ export async function orderDetail(db: D1Database, id: string, customer?: string,
     }
     return result;
 }
-async function listings(db: D1Database, admin = false) { const rows = (await db.prepare(`SELECT p.*,l.asset_id,l.enabled,COALESCE((SELECT SUM(qty) FROM shop_reservations WHERE product_id=p.id),0) reserved FROM products p ${admin ? 'LEFT' : 'INNER'} JOIN shop_listings l ON l.id=p.id ${admin ? '' : 'WHERE l.enabled=1'} ORDER BY p.created DESC LIMIT 1000`).all<any>()).results; return rows.map(p => { const d = JSON.parse(p.data); return { id: p.id, name: d.name, sku: d.sku, options: d.options, condition: d.condition, measurements: d.measurements, delivery_terms: d.delivery_terms, sale_price: d.sale_price, available: p.stock - p.reserved, reserved: admin ? p.reserved : undefined, stock: admin ? p.stock : undefined, asset_id: p.asset_id, enabled: !!p.enabled }; }); }
+async function listings(db: D1Database, admin = false) { const rows = (await db.prepare(`SELECT p.*,l.asset_id,l.enabled,COALESCE((SELECT SUM(qty) FROM shop_reservations WHERE product_id=p.id),0) reserved FROM products p ${admin ? 'LEFT' : 'INNER'} JOIN shop_listings l ON l.id=p.id ${admin ? '' : "WHERE l.enabled=1 AND COALESCE(json_extract(p.data,'$.archived'),0)=0"} ORDER BY p.created DESC LIMIT 1000`).all<any>()).results; return rows.map(p => { const d = JSON.parse(p.data); return { id: p.id, name: d.name, sku: d.sku, options: d.options, condition: d.condition, measurements: d.measurements, delivery_terms: d.delivery_terms, sale_price: d.sale_price, available: p.stock - p.reserved, reserved: admin ? p.reserved : undefined, stock: admin ? p.stock : undefined, asset_id: p.asset_id, enabled: !!p.enabled }; }); }
 export async function shopAPI(request: Request, env: any, dev: boolean, path: string[]) {
     const db: D1Database = env.DB;
     if (!db || !env.BUCKET)
@@ -193,7 +193,7 @@ export async function shopAPI(request: Request, env: any, dev: boolean, path: st
         const order = uid(), expires = new Date(Date.now() + 30 * 60000).toISOString();
         const statements = [db.prepare("INSERT INTO shop_orders(id,customer_id,request_key,request_hash,status,delivery,shipping_method,shipping_charged,expires_at,created) VALUES(?,?,?,?,'awaiting_payment',?,?,?,?,?)").bind(order, customer, b.request_key, hash, JSON.stringify(b.delivery), b.shipping_method, b.shipping_method === 'parcel' ? 3000 : 0, expires, now())];
         for (const item of b.items) {
-            const p = await db.prepare('SELECT p.* FROM products p JOIN shop_listings l ON l.id=p.id WHERE p.id=? AND l.enabled=1').bind(item.product_id).first<any>();
+            const p = await db.prepare("SELECT p.* FROM products p JOIN shop_listings l ON l.id=p.id WHERE p.id=? AND l.enabled=1 AND COALESCE(json_extract(p.data,'$.archived'),0)=0").bind(item.product_id).first<any>();
             if (!p)
                 throw new Fault(409, '판매가 중단된 상품입니다.');
             if (JSON.parse(p.data).sale_price !== item.unit_price)
