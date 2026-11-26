@@ -80,7 +80,8 @@ class AccessControl(BaseHTTPMiddleware):
                 if request.headers.get("origin", "").rstrip("/") != public:
                     return JSONResponse({"detail": "요청 출처를 확인할 수 없습니다. 다시 로그인해 주세요."}, status_code=403)
             public_path = path in ("/login", "/api/auth/login", "/api/auth/session") or path in ("/static/style.css", "/static/login.js")
-            if not public_path and not session(request):
+            ax_path = path == "/ax" or path.startswith("/api/ax/") or path in ("/static/ax.css", "/static/ax.js")
+            if not public_path and not ax_path and not session(request):
                 if path == "/":
                     return RedirectResponse("/login", status_code=303)
                 return JSONResponse({"detail": "로그인이 필요합니다."}, status_code=401)
