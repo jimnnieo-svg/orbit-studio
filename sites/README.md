@@ -1,21 +1,37 @@
-# ORBIT STUDIO Sites 구현 상태
+# ORBIT STUDIO · Sites AX 통합 후보
 
-현재 구현과 검증 기록: [../docs/AX_STATUS_20261126.md](../docs/AX_STATUS_20261126.md).
+FastAPI 앱과 사용자 데이터는 상위 프로젝트에 그대로 보존한다. Sites는 Vinext Worker + D1 + 비공개 R2를 사용하는 별도 버전이다. 현재 결과는 [최종 통합 기록](../docs/FINAL_AX_INTEGRATION.md)을 참고한다. 과거 AX_STATUS 문서의 미구현 표는 당시 기록이다.
 
-- 상품·옵션·원본 SHA-256·단색 배경 제거/수동 보정·디자인 잠금·Canvas 이미지·판매글·판매/취소·입고·JSON 백업을 구현했다.
-- 다채널 XLSX/CSV 주문 통합과 부서별 권한은 기존 FastAPI `/ax`에서만 지원한다.
-- 실제 Site 등록/게시/Push는 실행하지 않았다. `.openai/hosting.json`에는 승인 전 project_id를 넣지 않는다.
-- `npm run build`, `node --test tests/commerce.test.mjs`로 로컬 검증한다.
-- 최초 빈 로컬 DB 초기화: 빌드 후 아래 명령을 한 번만 실행한다. 기존 DB에는 재실행하지 않는다.
+구현: 상품·옵션, 원본 SHA-256, 단색 배경 제거/수동 마스크, 잠긴 디자인, Canvas 합성, 사실 기반 3채널 판매글, CSV/XLSX 다중 주문 통합·매핑·오류 수정·승인, 재고·정산·취소/반품, 부서 권한, DB/사진 분할 백업·복원.
+
+## 로컬 실행
+
+이미 준비된 의존성을 재사용한다. 처음 복원한 환경에서만 `npm run install:ci`를 실행한다.
 
 ```powershell
+Set-Location 'C:\Users\USER\Documents\orbit-studio\sites'
+npm run build
+# 새 빈 DB: 아래 두 마이그레이션을 순서대로 한 번씩 실행한다.
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_commerce.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0001_ax_integration.sql
 npm run dev -- --host 127.0.0.1
 ```
 
-표시된 로컬 주소에서 ChatGPT 로그인 버튼을 누르면 공식 개발 플러그인의 `local_seedy` 계정으로 들어간다. 실제 서비스는 `ORBIT_ADMIN_ID`가 없는 경우 503으로 차단한다. 개발 인증은 배포 빌드에 포함되지 않는다. `ORBIT_PREVIEW_STATE`는 격리 테스트 저장소 경로를 바꾸는 로컬 옵션이다.
+기존 0000 적용 DB에는 **0001만** 적용한다. 실행 이력이 불확실하면 `sqlite_master`와 배포 마이그레이션 기록을 먼저 확인한다. 기존 DB를 초기화하거나 마이그레이션을 중복 실행하지 않는다. `http://127.0.0.1:5173`에서 공식 개발용 로그인으로 들어간다. 개발 시에만 가상 역할 선택이 표시된다.
 
-브라우저 E2E는 기존 자료를 보호하기 위해 빈 테스트 저장소에서만 시작한다. 해당 경로로 마이그레이션·dev 실행 후 상위 폴더의 `scripts/sites_browser_e2e.py`를 실행한다. 정상 종료 후 dev를 다시 시작하고 `--reconnect`로 보존을 확인한다. 사진·DB를 삭제하는 초기화 명령을 자동 실행하지 않는다.
+검증: `node node_modules/typescript/bin/tsc --noEmit --incremental false`, `node --test tests/commerce.test.mjs tests/ax-integration.test.mjs`. 독립 실행을 위해 `tests/fixtures/ax`에 개인정보 없는 원본 테스트 주문서 3개를 보존한다. 상위 FastAPI fixture와 바이트가 동일하다.
+
+브라우저 E2E는 `ORBIT_PREVIEW_STATE`로 지정한 **별도 빈 가상 데이터 저장소**에서만 실행한다. 상위 `scripts/sites_browser_e2e.py` 이후 `scripts/sites_ax_browser_e2e.py`를 실행하고, 서버 재시작 후 AX 스크립트의 `--reconnect`로 영속성을 확인한다. 자동 초기화/삭제 명령을 운영 절차에 포함하지 않는다.
+
+## 배포 경계
+
+공식 Sites에 등록된 비공개 후보이며 **게시 승인은 별도**다. 저장된 후보 버전과 실제 게시 상태를 혼동하지 않는다. Sites 원본 저장소는 GitHub 백업 저장소와 다르다.
+
+배포 런타임 환경변수: `ORBIT_ADMIN_ID`는 해당 Site의 로그인 사용자 ID, `ORBIT_DATA_MODE=demo` 또는 `production`. 미설정 관리자는 업무 API가 503으로 닫힌다. 비공개 초기 게시 후 로그인한 소유자가 `/api/identity`에서 **자신의** Site ID만 확인하고 공식 환경변수 기능으로 관리자 값을 설정한다. GitHub 계정 ID나 다른 Site의 ID를 사용하지 않는다. 멤버 ID도 같은 방식으로 본인이 확인한다. Site 공유 허용과 서버 members 역할이 모두 필요하다. 실제 공유/계정 초대는 이번에 하지 않았다.
+
+포트폴리오용 Site는 demo로만 운영한다. 실제 업무는 별도 Site/D1/R2에 production으로 구성한다. 모드가 다른 백업 복원은 거부하며 운영 자료를 시연 DB에 섞지 않는다. 샘플 자동 시딩이나 실제 자료 업로드는 배포 산출물에 없다.
+
+백업: 관리자 메뉴에서 데이터 목록 JSON과 **모든 사진 ZIP 조각**을 저장한다. 조각당 10MiB, 목록 8MiB, 이미지 1개 6MiB, 상품 이미지 최대 1,000개/백업 검증 한도다. 빈 저장소에서만 복원하며 파일 해시·참조·재고를 검증한 후 한 번에 확정한다. 역할 계정은 보안상 자동 복원하지 않고 관리자가 다시 부여한다. 자동 외부 백업 스케줄과 무제한 백업은 아직 구현하지 않았다.
 
 ---
 

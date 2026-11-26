@@ -1,6 +1,9 @@
 import { z } from 'zod';
+import {authorize,allow,reply as accessReply,boundedJSON} from './access';
+import {axAPI} from './ax-service';
+import {backupAPI} from './split-backup';
 import { Fault, productInput, templateInput, saleInput, financials, listing, sha256, defaultTemplate } from './commerce';
-type Env = {DB?:D1Database; BUCKET?:R2Bucket; ORBIT_ADMIN_ID?:string};
+type Env = {DB?:D1Database; BUCKET?:R2Bucket; ORBIT_ADMIN_ID?:string; ORBIT_DATA_MODE?:string};
 const uid=z.string().uuid();
 const now=()=>new Date().toISOString();
 const reply=(value:unknown,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -36,23 +39,35 @@ async function sameRetry(db:D1Database,id:string,kind:'sales'|'movements',body:a
 }
 export async function handle(request:Request,env:Env,dev=false):Promise<Response> {
  try {
- const user=request.headers.get('oai-authenticated-user-id');
- if(!user)throw new Fault(401,'로그인이 필요합니다.');
- // Preview identity is provided only by the official loopback development plugin.
- const admin=env.ORBIT_ADMIN_ID||(dev?'local_seedy':'');
- if(!admin)throw new Fault(503,'관리자 계정 설정이 필요합니다.');
- if(user!==admin)throw new Fault(403,'관리자만 사용할 수 있습니다.');
+ if(request.method==='GET'&&new URL(request.url).pathname==='/api/identity'){const id=request.headers.get('oai-authenticated-user-id');if(!id)throw new Fault(401,'로그인이 필요합니다.');return reply({id});}
+ const actor=await authorize(request,env,dev);
  const url=new URL(request.url), path=url.pathname.replace(/^\/api\/?/,'').split('/'),method=request.method;
  if(!['GET','HEAD'].includes(method)){
   if(request.headers.get('Origin')!==url.origin||request.headers.get('X-Orbit-Request')!=='1')throw new Fault(403,'허용되지 않은 요청입니다.');
  }
  if(!env.DB||!env.BUCKET)throw new Fault(503,'저장소 연결이 필요합니다.');
  const db=env.DB,bucket=env.BUCKET;
+ if(['backups','restores'].includes(path[0])){allow(actor,'admin');return await backupAPI(request,db,bucket,actor,path);}
+ if(!['GET','HEAD'].includes(method)&&await db.prepare("SELECT 1 FROM restore_jobs WHERE status='staging'").first())throw new Fault(409,'복원이 진행 중입니다. 복원을 완료하거나 취소한 뒤 작업하세요.');
+ if(path[0]==='ax')return await axAPI(request,db,actor,path);
+ if(path[0]==='members'){
+  allow(actor,'admin');
+  if(method==='GET')return reply({owner:env.ORBIT_ADMIN_ID||(dev?'local_seedy':''),members:(await db.prepare('SELECT * FROM members ORDER BY name').all()).results});
+  const b=z.object({id:z.string().min(1).max(200),role:z.enum(['admin','md','marketing','cs','disabled']),name:z.string().trim().min(1).max(80),revision:z.number().int().nonnegative()}).strict().parse(await boundedJSON(request));
+  if(b.id===(env.ORBIT_ADMIN_ID||(dev?'local_seedy':'')))throw new Fault(400,'기본 관리자는 변경할 수 없습니다.');
+  const changed=b.revision===0?await db.prepare('INSERT OR IGNORE INTO members(id,role,name) VALUES(?,?,?)').bind(b.id,b.role,b.name).run():await db.prepare('UPDATE members SET role=?,name=?,revision=revision+1 WHERE id=? AND revision=?').bind(b.role,b.name,b.id,b.revision).run();
+  if(!changed.meta.changes)throw new Fault(409,'권한 설정이 변경되었습니다. 다시 조회하세요.');return reply({ok:true});
+ }
+ if(path[0]==='state'){}else if(path[0]==='assets'||path[0]==='drafts')allow(actor,'admin','md','marketing');else if(path[0]==='products'||path[0]==='stock'||path[0]==='sales')allow(actor,'admin','md');else allow(actor,'admin');
+
  if(method==='GET'&&path[0]==='state') {
   const results=await db.batch(tableNames.map(t=>db.prepare(`SELECT * FROM ${t} ORDER BY rowid DESC`)));
   const data:any={};tableNames.forEach((t,i)=>{data[t]=results[i].results.map((r:any)=>r.data?decode(r):r);});
   data.template=data.templates[0]||{id:'brand',data:defaultTemplate,locked:0,version:0};delete data.templates;
   data.summary=data.sales.filter((s:any)=>s.status==='complete').reduce((a:any,s:any)=>({revenue:a.revenue+s.data.revenue,profit:a.profit+s.data.profit}),{revenue:0,profit:0});
+  data.user=actor;
+  if(actor.role==='cs'){data.products=[];data.assets=[];data.sales=[];data.movements=[];data.drafts=[];data.summary={revenue:0,profit:0};}
+  if(actor.role==='marketing'){for(const p of data.products)for(const k of ['purchase_cost','inbound_shipping_unit','packaging_cost','fee_bps'])delete p.data[k];data.sales=[];data.movements=[];data.summary={revenue:0,profit:0};data.assets=data.assets.map((a:any)=>({...a,data:{source_id:a.data.source_id}}));}
   return reply(data);
  }
  if(path[0]==='products'&&method==='POST'){
@@ -77,7 +92,7 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
   const retry=await sameRetry(db,b.id,'sales',b);if(!retry||!result.success)throw new Fault(409,'재고가 부족하거나 상품이 변경되었습니다. 확인 후 다시 판매해 주세요.');return reply(decode(retry),201);
  }
  if(path[0]==='sales'&&path[2]==='cancel'&&method==='POST'){
-  const id=uid.parse(path[1]);const r=await db.prepare("UPDATE sales SET status='cancelled' WHERE id=? AND status='complete'").bind(id).run();
+  const id=uid.parse(path[1]);if(await db.prepare('SELECT 1 FROM ax_orders WHERE sale_id=?').bind(id).first())throw new Fault(409,'주문 화면에서 취소·반품 처리하세요.');const r=await db.prepare("UPDATE sales SET status='cancelled' WHERE id=? AND status='complete'").bind(id).run();
   if(!r.meta.changes&&!await db.prepare('SELECT id FROM sales WHERE id=?').bind(id).first())throw new Fault(404,'판매 기록이 없습니다.');return reply({ok:true});
  }
  if(path[0]==='template'&&method==='PUT'){
@@ -121,9 +136,10 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
     ?db.prepare("INSERT INTO assets(id,product_id,kind,key,hash,mime,size,data,created) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM products WHERE id=? AND revision=?) AND EXISTS(SELECT 1 FROM templates WHERE id='brand' AND locked=1 AND version=?)").bind(...values,productId,p.revision,meta.template.version)
     :db.prepare('INSERT INTO assets(id,product_id,kind,key,hash,mime,size,data,created) VALUES(?,?,?,?,?,?,?,?,?)').bind(...values);
    const saved=await statement.run();if(!saved.meta.changes)throw new Fault(409,'상품 또는 디자인이 변경되었습니다. 새로 제작해 주세요.');
-  } catch(error) { await bucket.delete(key); throw error; } return reply({id,hash,kind,data:meta},201);
+  } catch(error) { await bucket.delete(key); throw error; } return reply({id,hash,kind,data:actor.role==='marketing'?{source_id:meta.source_id,mask_id:meta.mask_id}:meta},201);
  }
  if(path[0]==='backup'&&method==='GET'){
+  if(await db.prepare('SELECT 1 FROM ax_batches LIMIT 1').first())throw new Fault(409,'주문 이력을 포함하는 분할 백업을 사용하세요.');
   const results=await db.batch(tableNames.map(t=>db.prepare(`SELECT * FROM ${t}`)));const tables:any={};tableNames.forEach((t,i)=>tables[t]=results[i].results);
   if(tables.assets.reduce((a:number,r:any)=>a+r.size,0)>MAX_BACKUP)throw new Fault(413,'이 버전의 통합 백업 한도(사진 합계 12MB)를 초과했습니다. 저장소별 내보내기가 필요합니다.');
   const files:any[]=[];for(const asset of tables.assets){const obj=await bucket.get(asset.key);if(!obj)throw new Fault(409,'누락된 사진이 있어 백업을 중단했습니다.');const bytes=new Uint8Array(await obj.arrayBuffer());if(await sha256(bytes)!==asset.hash)throw new Fault(409,'사진 해시가 달라 백업을 중단했습니다.');let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));files.push({id:asset.id,base64:btoa(binary)});}
@@ -148,7 +164,7 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
   console.error('ORBIT request failed',error instanceof Error?error.message:'unknown');return reply({error:'저장하지 못했습니다. 새로 불러온 뒤 다시 시도해 주세요.'},500);
  }
 }
-function validateBackup(raw:unknown):any {
+export function validateBackup(raw:unknown):any {
  const row=z.object({id:uid});const time=z.string().datetime();const jsonString=z.string().max(50000).refine(s=>{try{JSON.parse(s);return true;}catch{return false;}});
  const schema=z.object({format:z.literal('orbit-sites'),version:z.literal(1),created:time,tables:z.object({
   products:z.array(row.extend({data:jsonString,stock:z.number().int().nonnegative().max(10000000),revision:z.number().int().positive(),created:time}).strict()).max(5000),

@@ -21,3 +21,5 @@ export const drafts = sqliteTable('drafts', {
  id: text().primaryKey(), productId: text('product_id').notNull().references(()=>products.id), channel: text().notNull(), body: text().notNull(), created: text().notNull()
 });
 export const restoreClaims = sqliteTable('restore_claims', {id:text().primaryKey()});
+
+export * from './ax-schema';

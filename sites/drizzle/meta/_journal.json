@@ -8,6 +8,13 @@
       "when": 1795693982592,
       "tag": "0000_commerce",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1795695413080,
+      "tag": "0001_ax_integration",
+      "breakpoints": true
     }
   ]
 }

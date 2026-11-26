@@ -1,0 +1,63 @@
+{
+  "started": "2026-11-26",
+  "completed": "2026-11-27",
+  "timezone": "Asia/Seoul",
+  "base_commit": "12a1dfe9d10c35dc35684d3579b724cd922fb99a",
+  "branch": "codex/orbit-studio-final-integration",
+  "python": {
+    "passed": 69,
+    "failed": 0,
+    "skipped": 3,
+    "skip_reason": "PostgreSQL service not configured",
+    "seconds": 59.59
+  },
+  "sites_node": {
+    "passed": 36,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 62.971,
+    "count_note": "Node reporter count includes two parent test nodes"
+  },
+  "typescript": "pass",
+  "javascript_syntax": "pass",
+  "build": "pass",
+  "chrome": {
+    "commerce_groups_passed": 9,
+    "ax_groups_passed": 13,
+    "failed": 0,
+    "total": 22
+  },
+  "order_fixtures": {
+    "files": 3,
+    "rows": 11,
+    "classification_matches": 11,
+    "approved": 4,
+    "expected_settlement": 23205,
+    "expected_profit": 12505,
+    "automated_seconds": 3.088,
+    "human_manual_seconds": null,
+    "savings_rate": null
+  },
+  "scope": "local Miniflare D1/R2 and Chrome; hosted production not tested",
+  "sites_candidate": {
+    "project_id": "appgprj_6b0826c8999c8191aad794d3f5050533",
+    "version": 1,
+    "version_id": "appgprj_6b0826c8999c8191aad794d3f5050533~appgver_76dc54b9e3348191b2838b79fbaf5f36",
+    "source_commit": "d5b688d99082aea959cc100d48a732ad91ff09fd",
+    "deployment_id": null,
+    "access": "owner only: custom policy, 1 allowed user, 0 additional editors",
+    "runtime_variables": [],
+    "local_archive_bytes": 487911,
+    "local_gzip_sha256": "f9eeae8107d422aff7a5175eeb9d1d227acb8ffa7c9b8cf6dc130989a916b137",
+    "saved_tar_sha256": "9d3ca4a5a651c0a2c549049868f014bcc9b62da41bdb31a3bd1253e4efd4d905"
+  },
+  "paid_services_used": false,
+  "github_push": false,
+  "storage": {
+    "start_free_gib": 11.28,
+    "end_free_gib": 11.18,
+    "generated_bytes_removed": 15337190,
+    "candidate_archive_retained_bytes": 487911,
+    "user_data_deleted": false
+  }
+}

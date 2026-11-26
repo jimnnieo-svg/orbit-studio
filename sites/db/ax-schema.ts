@@ -1,0 +1,13 @@
+import {sqliteTable,text,integer,uniqueIndex} from 'drizzle-orm/sqlite-core';
+export const axClock=sqliteTable('ax_clock',{id:integer().primaryKey(),revision:integer().notNull().default(0)});
+export const axGuards=sqliteTable('ax_guards',{id:text().primaryKey(),valid:integer().notNull()});
+export const axMappings=sqliteTable('ax_mappings',{id:text().primaryKey(),mapping:text().notNull(),updated_at:text().notNull()});
+export const axBatches=sqliteTable('ax_batches',{id:text().primaryKey(),status:text().notNull(),created_at:text().notNull(),actor:text().notNull(),approved_at:text()});
+export const axFiles=sqliteTable('ax_files',{id:text().primaryKey(),batch_id:text().notNull(),channel:text().notNull(),filename:text().notNull(),sha256:text().notNull(),error:text().notNull()},t=>[uniqueIndex('ax_file_hash').on(t.channel,t.sha256)]);
+export const axRows=sqliteTable('ax_rows',{id:text().primaryKey(),batch_id:text().notNull(),file_id:text().notNull(),row_number:integer().notNull(),data:text().notNull(),outcome:text().notNull(),error:text().notNull(),revision:integer().notNull().default(1)});
+export const axOrders=sqliteTable('ax_orders',{id:text().primaryKey(),channel:text().notNull(),order_id:text().notNull(),line_id:text().notNull(),product_id:text().notNull(),sale_id:text().notNull(),data:text().notNull(),status:text().notNull(),expected_settlement:integer().notNull(),actual_settlement:integer(),version:integer().notNull().default(1),updated_at:text().notNull()},t=>[uniqueIndex('ax_order_key').on(t.channel,t.order_id,t.line_id)]);
+export const axEvents=sqliteTable('ax_events',{id:text().primaryKey(),batch_id:text(),order_id:text(),actor:text().notNull(),action:text().notNull(),detail:text().notNull(),created_at:text().notNull()});
+export const members=sqliteTable('members',{id:text().primaryKey(),role:text().notNull(),name:text().notNull(),revision:integer().notNull().default(1)});
+export const backupJobs=sqliteTable('backup_jobs',{id:text().primaryKey(),data:text().notNull(),created:text().notNull()});
+export const restoreJobs=sqliteTable('restore_jobs',{id:text().primaryKey(),data:text().notNull(),status:text().notNull(),created:text().notNull()});
+export const restoreParts=sqliteTable('restore_parts',{id:text().primaryKey(),job_id:text().notNull(),asset_id:text().notNull(),key:text().notNull(),hash:text().notNull()},t=>[uniqueIndex('restore_asset_once').on(t.job_id,t.asset_id)]);

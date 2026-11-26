@@ -8,7 +8,7 @@ export const productInput = z.object({
  fee_bps:z.number().int().min(0).max(10000).default(0)
 }).strict();
 export const templateInput = z.object({title:z.string().trim().min(1).max(50), subtitle:z.string().max(80), background:z.string().regex(/^#[0-9a-fA-F]{6}$/), accent:z.string().regex(/^#[0-9a-fA-F]{6}$/)}).strict();
-export const saleInput = z.object({id:z.string().uuid(), product_id:z.string().uuid(), qty:z.number().int().min(1).max(100000), unit_price:money, discount:money.default(0), shipping_actual:money.default(0), shipping_charged:money.default(0), channel:z.enum(['당근','번개장터','스마트스토어'])}).strict();
+export const saleInput = z.object({id:z.string().uuid(), product_id:z.string().uuid(), qty:z.number().int().min(1).max(100000), unit_price:money, discount:money.default(0), shipping_actual:money.default(0), shipping_charged:money.default(0), channel:z.string().trim().min(1).max(40)}).strict();
 export function financials(p: z.infer<typeof productInput>, s:z.infer<typeof saleInput>) {
  const net=s.qty*s.unit_price-s.discount;
  if(net<0) throw new Fault(400,'할인은 상품 금액을 넘을 수 없습니다.');

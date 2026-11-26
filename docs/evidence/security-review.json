@@ -1,0 +1,140 @@
+{
+  "scope_head": "12a1dfe9d10c35dc35684d3579b724cd922fb99a",
+  "text_blobs": 334,
+  "binary_blobs": [
+    {
+      "path": "docs/evidence/ax-approved.png",
+      "bytes": 146793,
+      "sha256": "7754174b624f1581bffc18f8aa019c2987f466bbb60de127bdf09291a79f2975"
+    },
+    {
+      "path": "docs/evidence/ax-before-upload.png",
+      "bytes": 92347,
+      "sha256": "a800d5fa25e89d3b15c1002181fde5138a20aafc41c9eee1d4b423d4df555daf"
+    },
+    {
+      "path": "docs/evidence/ax-import-review.png",
+      "bytes": 147778,
+      "sha256": "5f699c517ae2ef564e8d62dea7758cefd5e7f9ce07dd667c5c1f6e02da2be996"
+    },
+    {
+      "path": "docs/evidence/ax-mobile-products.png",
+      "bytes": 42309,
+      "sha256": "8bd3b3547c61671ae0a44fdc814c1e4f8737fbcbc1dbf8f31699eef76309ac42"
+    },
+    {
+      "path": "docs/evidence/ax-orders-result.xlsx",
+      "bytes": 2707,
+      "sha256": "176d67cdfc6f2bbdf92f3e087c646f93cf46b6a01b31f44f4a5020cb3691035a"
+    },
+    {
+      "path": "docs/evidence/ax-orders-settlement.png",
+      "bytes": 84365,
+      "sha256": "99808843acb8a53640701332859dd7ec1dd4b6c5ebac3a9cd276ed531be846a5"
+    },
+    {
+      "path": "docs/evidence/ax-source-orders.png",
+      "bytes": 12636,
+      "sha256": "a9f31885c44d5c886a3e79e6f4ee59fbb10454fc2f95989105d81875eb146433"
+    },
+    {
+      "path": "docs/evidence/phase1-dashboard.png",
+      "bytes": 159659,
+      "sha256": "aa098818e28f9782a2ec35caf4f83fde91d0da3bb4dabd3ca240c74a77a8a89f"
+    },
+    {
+      "path": "docs/evidence/phase1-image-workflow.png",
+      "bytes": 170738,
+      "sha256": "323a00282c528c5d3e8da7edac99d979b750dd7f8c2809e2c57ecd79c92b200c"
+    },
+    {
+      "path": "docs/evidence/phase1-listing.png",
+      "bytes": 95164,
+      "sha256": "ce05eed5d2c122d7c5d0ddcfe386028c6ef191b1158ac0b8b903f975622ce0e0"
+    },
+    {
+      "path": "docs/evidence/sites-image-studio.png",
+      "bytes": 121630,
+      "sha256": "0e2a06baad0f5c0085c239543705421c97340ea8964bb664373c542ca3a62b66"
+    },
+    {
+      "path": "docs/evidence/sites-mobile-products.png",
+      "bytes": 36513,
+      "sha256": "41461bf6c3d4f097bb0eb3befa70b2cffc4b1ca08b59d282bbbaf7d892935d14"
+    },
+    {
+      "path": "docs/evidence/sites-sales-dashboard.png",
+      "bytes": 53730,
+      "sha256": "589cbc080fa915c6b075e1cc0106cf6b34ede7c6321b79c601fb3f018a041ff6"
+    },
+    {
+      "path": "tests/fixtures/ax/channelB.xlsx",
+      "bytes": 3870,
+      "sha256": "bbdd6bf18daab3fd9e1869a546b68f116aaee1f6d6e07684856a74b4a32e631d"
+    },
+    {
+      "path": "docs/evidence/sites-ax-dashboard.png",
+      "bytes": 64333,
+      "sha256": "e50738b110c69b3d2fab52327f46bc6e9ef56fbaf8802c38023d076f296bf60d"
+    },
+    {
+      "path": "docs/evidence/sites-ax-mobile.png",
+      "bytes": 51772,
+      "sha256": "01576bdf8929fe3a69365e143f2a80ac93fc21aea201cd17f0849708bb7edd80"
+    },
+    {
+      "path": "docs/evidence/sites-ax-order-review.png",
+      "bytes": 132664,
+      "sha256": "f989eb2d373fe3c7c99cdb5709be26a7151c2bbe9e58a23c2b7dc00f8b38d72e"
+    },
+    {
+      "path": "docs/evidence/sites-image-studio.png",
+      "bytes": 128218,
+      "sha256": "9c7909540ccf566baf6f814f6213640a4955abe341d3e70fcf7e95411f9dac1b"
+    },
+    {
+      "path": "docs/evidence/sites-mobile-products.png",
+      "bytes": 46148,
+      "sha256": "f4fa340a04c971f193d6ccad2123c17b1ed8798958e069346654d5508d41ffec"
+    },
+    {
+      "path": "docs/evidence/sites-sales-dashboard.png",
+      "bytes": 61476,
+      "sha256": "fcbe1c0d0bd89f21b8388a63d2ed463b1429d070e7d3818e9c728f8dedeee3c2"
+    }
+  ],
+  "findings": [
+    {
+      "path": "scripts/ax_browser_e2e.py",
+      "source": "history",
+      "category": "secret_literal",
+      "line": 23,
+      "fingerprint": "d9ffe83ca8cc"
+    },
+    {
+      "path": "tests/test_cloud.py",
+      "source": "history",
+      "category": "secret_literal",
+      "line": 31,
+      "fingerprint": "82c7698def66"
+    },
+    {
+      "path": "scripts/ax_browser_e2e.py",
+      "source": "working",
+      "category": "secret_literal",
+      "line": 23,
+      "fingerprint": "d9ffe83ca8cc"
+    },
+    {
+      "path": "tests/test_cloud.py",
+      "source": "working",
+      "category": "secret_literal",
+      "line": 31,
+      "fingerprint": "82c7698def66"
+    }
+  ],
+  "limitations": [
+    "Pattern scan is not proof that all secrets/PII are absent. Review warnings and binary evidence manually.",
+    "Untracked ignored DB/photos/env/runtime files are excluded from source, not deleted."
+  ]
+}
