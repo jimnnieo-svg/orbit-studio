@@ -1,0 +1,5 @@
+Order No,Line,SKU,Option,Qty,Unit Price,Fee %,Discount,Shipping Paid,Shipping Cost,Status,Settlement
+C001,1,PINK,핑크,1,5000,4,0,0,0,paid,
+C002,1,PINK,핑크,1,5000,oops,0,0,0,paid,
+C003,1,UNKNOWN,,1,5000,4,0,0,0,paid,
+C004,1,PINK,핑크,1,5000,4,0,0,0,cancelled,

@@ -1,106 +1,38 @@
-const sidebarWidths = [74, 58, 82, 66, 71, 54];
-const articleWidths = [100, 97, 94, 98, 86];
-
-export default function Home() {
-  return (
-    <main className="fixed inset-0 overflow-hidden bg-[#fbfaf8] text-zinc-900">
-      <header
-        aria-hidden="true"
-        className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center border-b border-stone-200 bg-white/95 px-6 sm:px-14"
-      >
-        <div className="flex items-center gap-3">
-          <span className="h-9 w-9 rounded-full bg-stone-100" />
-          <span className="h-3.5 w-28 rounded-full bg-stone-100" />
-        </div>
-        <span className="hidden h-9 w-[min(30vw,420px)] rounded-xl bg-stone-100 sm:block" />
-        <div className="flex items-center justify-end gap-3">
-          <span className="hidden h-9 w-9 rounded-full bg-stone-100 sm:block" />
-          <span className="h-9 w-24 rounded-xl bg-stone-100" />
-        </div>
-      </header>
-
-      <div
-        aria-hidden="true"
-        className="grid h-[calc(100%-76px)] grid-cols-[180px_minmax(0,1fr)_260px] gap-10 px-6 pb-24 pt-10 opacity-55 max-lg:grid-cols-[150px_minmax(0,1fr)] max-sm:grid-cols-1 sm:px-14"
-      >
-        <aside className="hidden border-r border-stone-200 pr-7 sm:block">
-          <div className="mb-6 h-2.5 w-16 rounded-full bg-stone-200" />
-          <div className="space-y-4">
-            {sidebarWidths.map((width) => (
-              <div key={width} className="flex items-center gap-3">
-                <span className="h-4 w-4 rounded bg-stone-200" />
-                <span
-                  className="h-2.5 rounded-full bg-stone-200"
-                  style={{ width: `${width}%` }}
-                />
-              </div>
-            ))}
-          </div>
-          <div className="mb-6 mt-9 h-2.5 w-24 rounded-full bg-stone-200" />
-          <div className="space-y-4">
-            {sidebarWidths.slice(0, 3).map((width) => (
-              <span
-                key={width}
-                className="block h-2.5 rounded-full bg-stone-200"
-                style={{ width: `${width}%` }}
-              />
-            ))}
-          </div>
-        </aside>
-
-        <article className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-          <div className="space-y-3">
-            <div className="h-2.5 w-28 rounded-full bg-stone-200" />
-            <div className="h-7 w-4/5 rounded-lg bg-stone-200" />
-            <div className="h-7 w-3/5 rounded-lg bg-stone-200" />
-          </div>
-          <div className="min-h-[240px] flex-1 rounded-2xl bg-stone-200" />
-          <div className="flex items-center gap-3">
-            <span className="h-9 w-9 rounded-full bg-stone-200" />
-            <span className="h-2.5 w-28 rounded-full bg-stone-200" />
-          </div>
-          <div className="space-y-2">
-            {articleWidths.map((width) => (
-              <span
-                key={width}
-                className="block h-2.5 rounded-full bg-stone-200"
-                style={{ width: `${width}%` }}
-              />
-            ))}
-          </div>
-        </article>
-
-        <aside className="space-y-5 max-lg:hidden">
-          {[0, 1].map((card) => (
-            <div
-              key={card}
-              className="space-y-4 rounded-2xl border border-stone-200 bg-white/70 p-6"
-            >
-              <span className="block h-10 w-10 rounded-full bg-stone-200" />
-              <span className="block h-3 w-3/5 rounded-full bg-stone-200" />
-              <span className="block h-2.5 w-full rounded-full bg-stone-200" />
-              <span className="block h-2.5 w-4/5 rounded-full bg-stone-200" />
-              <span className="block h-8 w-24 rounded-lg bg-stone-200" />
-            </div>
-          ))}
-        </aside>
-      </div>
-
-      <output
-        aria-live="polite"
-        aria-atomic="true"
-        className="absolute left-1/2 top-[clamp(96px,13vh,122px)] w-[min(620px,calc(100%-40px))] -translate-x-1/2 rounded-[18px] border border-stone-200 bg-white/95 px-5 py-5 shadow-[0_18px_50px_rgb(24_24_27/9%)] backdrop-blur-sm"
-      >
-        <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.09em] text-stone-500">
-          Building your site
-        </p>
-        <h1 className="text-xl font-semibold tracking-tight">
-          Your site is taking shape
-        </h1>
-        <p className="mt-1 text-sm text-stone-500">
-          Your first version will appear here automatically when it’s ready.
-        </p>
-      </output>
-    </main>
-  );
+'use client';
+import {useEffect,useRef,useState,FormEvent} from 'react';
+import {defaultTemplate} from '../lib/commerce';
+import './studio.css';
+type Row={id:string;data:any;stock:number;revision:number;[key:string]:any};
+const money=(v:number)=>v.toLocaleString('ko-KR')+'원';
+const initial={name:'',sku:'',options:'',condition:'',measurements:'',delivery_terms:'',notes:'',sale_price:0,purchase_cost:0,inbound_shipping_unit:0,packaging_cost:0,fee_bps:0,stock:0};
+async function api(path:string,body?:unknown,method='POST') {const response=await fetch('/api/'+path,body===undefined?{}:{method,headers:{'Content-Type':'application/json','X-Orbit-Request':'1'},body:JSON.stringify(body)});const data:any=await response.json();if(!response.ok)throw Error(data.error||'저장하지 못했습니다.');return data;}
+async function upload(path:string,blob:Blob){const r=await fetch('/api/assets?'+path,{method:'POST',headers:{'X-Orbit-Request':'1'},body:blob});const d:any=await r.json();if(!r.ok)throw Error(d.error);return d;}
+const canvasBlob=(canvas:HTMLCanvasElement)=>new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('이미지를 저장하지 못했습니다.')),'image/png'));
+export default function Studio(){
+ const [state,setState]=useState<any>(null),[message,setMessage]=useState('업무 공간을 불러오는 중입니다.'),[busy,setBusy]=useState(false),[tab,setTab]=useState('products'),[selected,setSelected]=useState(''),[query,setQuery]=useState('');
+ const [form,setForm]=useState(initial),[editing,setEditing]=useState<Row|null>(null),[showForm,setShowForm]=useState(false),[design,setDesign]=useState(defaultTemplate),[channel,setChannel]=useState('당근'),[draft,setDraft]=useState('');
+ const [source,setSource]=useState<Row|null>(null),[mask,setMask]=useState<string|null>(null),[render,setRender]=useState<string|null>(null),[erase,setErase]=useState(true),[brush,setBrush]=useState(35);
+ const canvas=useRef<HTMLCanvasElement>(null),original=useRef<HTMLImageElement|null>(null),painting=useRef(false);
+ const product:Row|undefined=state?.products.find((p:Row)=>p.id===selected);
+ async function refresh(){const value=await api('state');setState(value);setDesign(value.template.data);setMessage('자료를 불러왔습니다.');}
+ useEffect(()=>{refresh().catch(e=>setMessage(e.message));},[]);
+ async function work(fn:()=>Promise<void>){setBusy(true);try{await fn();}catch(e){setMessage(e instanceof Error?e.message:'작업을 완료하지 못했습니다.');}finally{setBusy(false);}}
+ function choose(id:string){setSelected(id);setSource(null);setMask(null);setRender(null);setDraft('');original.current=null;}
+ async function saveProduct(e:FormEvent){e.preventDefault();await work(async()=>{const {stock,...data}=form;const p=await api(editing?'products/'+editing.id:'products',editing?{...data,revision:editing.revision}:form,editing?'PUT':'POST');await refresh();choose(p.id);setShowForm(false);setMessage('상품 정보를 저장했습니다.');});}
+ async function openOriginal(asset:Row){const image=new Image();image.src='/api/assets/'+asset.id;await image.decode();if(image.naturalWidth*image.naturalHeight>40000000)throw Error('보정 화면은 4천만 화소 이하 사진을 지원합니다. 원본은 보존됩니다.');original.current=image;setSource(asset);setMask(null);setRender(null);const c=canvas.current!;const ratio=Math.min(1,1600/Math.max(image.width,image.height));c.width=Math.round(image.width*ratio);c.height=Math.round(image.height*ratio);c.getContext('2d')!.drawImage(image,0,0,c.width,c.height);}
+ async function openCorrection(asset:Row){const src=state.assets.find((a:Row)=>a.id===asset.data.source_id);if(!src)throw Error('연결된 원본을 찾을 수 없습니다.');await openOriginal(src);const image=new Image();image.src='/api/assets/'+asset.id;await image.decode();const c=canvas.current!,ctx=c.getContext('2d')!;ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(image,0,0,c.width,c.height);setMask(asset.id);setMessage('저장된 보정본을 불러왔습니다. 수정 후 다시 검수·저장하세요.');}
+ function paint(e:React.PointerEvent<HTMLCanvasElement>){if(!painting.current||!original.current)return;const c=e.currentTarget,rect=c.getBoundingClientRect(),x=(e.clientX-rect.left)*c.width/rect.width,y=(e.clientY-rect.top)*c.height/rect.height,ctx=c.getContext('2d')!;ctx.save();ctx.beginPath();ctx.arc(x,y,brush,0,Math.PI*2);ctx.clip();if(erase)ctx.clearRect(0,0,c.width,c.height);else ctx.drawImage(original.current,0,0,c.width,c.height);ctx.restore();setMask(null);setRender(null);}
+ function autoMask(){const c=canvas.current;if(!c||!original.current)return;const ctx=c.getContext('2d')!,pixels=ctx.getImageData(0,0,c.width,c.height),a=pixels.data,w=c.width,h=c.height;const seen=new Uint8Array(w*h),queue=new Int32Array(w*h);let head=0,tail=0;const corner=[a[0],a[1],a[2]];function push(i:number){if(i<0||i>=w*h||seen[i])return;seen[i]=1;const p=i*4;if(Math.max(Math.abs(a[p]-corner[0]),Math.abs(a[p+1]-corner[1]),Math.abs(a[p+2]-corner[2]))>32)return;queue[tail++]=i;}
+ for(let x=0;x<w;x++){push(x);push((h-1)*w+x);}for(let y=0;y<h;y++){push(y*w);push(y*w+w-1);}while(head<tail){const i=queue[head++];a[i*4+3]=0;if(i%w)push(i-1);if(i%w<w-1)push(i+1);push(i-w);push(i+w);}ctx.putImageData(pixels,0,0);setMask(null);setRender(null);setMessage('단색 배경을 제거했습니다. 지우기·복원으로 가장자리를 검수한 뒤 저장하세요.');}
+ async function saveMask(){if(!source||!canvas.current)return;const saved=await upload(`product=${selected}&kind=mask&source=${source.id}`,await canvasBlob(canvas.current));setMask(saved.id);await refresh();setMessage('검수한 보정본을 저장했습니다. 원본 파일은 그대로 보존됩니다.');}
+ async function compose(){if(!source||!mask||!product)throw Error('원본을 선택하고 보정본을 검수·저장해 주세요.');if(!state.template.locked)throw Error('디자인을 확정·잠근 뒤 제작해 주세요.');const c=document.createElement('canvas');c.width=1080;c.height=1350;const ctx=c.getContext('2d')!,t=state.template.data;ctx.fillStyle=t.background;ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle=t.accent;ctx.fillRect(70,150,940,6);ctx.fillStyle='#473c37';ctx.font='bold 48px sans-serif';ctx.fillText(t.title,70,110,940);ctx.font='24px sans-serif';ctx.fillText(t.subtitle,70,205,940);const img=new Image();img.src='/api/assets/'+mask;await img.decode();const scale=Math.min(900/img.width,760/img.height);ctx.drawImage(img,(1080-img.width*scale)/2,260+(760-img.height*scale)/2,img.width*scale,img.height*scale);ctx.font='bold 34px sans-serif';ctx.fillText(product.data.name,70,1100,940);ctx.font='26px sans-serif';ctx.fillText([product.data.sku,product.data.options].filter(Boolean).join(' · '),70,1150,940);ctx.fillText(product.data.measurements,70,1200,940);ctx.font='bold 40px sans-serif';ctx.fillText(money(product.data.sale_price),70,1280,940);const saved=await upload(`product=${selected}&kind=render&source=${source.id}&mask=${mask}&version=${state.template.version}&revision=${product.revision}`,await canvasBlob(c));setRender(saved.id);await refresh();setMessage('잠긴 디자인과 등록된 상품 정보로 제작했습니다.');}
+ async function downloadBackup(){const b=await api('backup');const url=URL.createObjectURL(new Blob([JSON.stringify(b)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='orbit-sites-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setMessage('원본과 업무 데이터가 포함된 백업을 내려받았습니다.');}
+ const labels:Record<string,string>={products:'상품 · 옵션',images:'이미지 스튜디오',sales:'판매 · 수익',settings:'디자인 · 백업'};
+ if(!state)return <div className="orbit-shell"><section className="orbit-welcome"><span className="overline">ORBIT MOOD / WORKSPACE</span><h1>오늘의 업무를<br/>가볍게 시작하세요.</h1><p role="status">{message}</p><a className="primary" href="/signin-with-chatgpt?return_to=/">ChatGPT로 로그인</a><p>승인된 관리자만 상품과 판매 자료를 볼 수 있습니다.</p></section></div>;
+ return <div className="orbit-shell"><aside><a className="orbit-brand" href="/">orbit<span>✳</span><small>STUDIO / OPERATIONS</small></a><p className="workspace">ORBIT MOOD <small>운영 공간</small></p><nav>{Object.entries(labels).map(([id,title])=><button key={id} className={tab===id?'active':''} onClick={()=>setTab(id)}>{title}</button>)}</nav><a href="/signout-with-chatgpt?return_to=/">로그아웃</a></aside><main><header><div className="overline">COMMERCE WORKSPACE</div><h1>{labels[tab]}</h1><p>상품의 사실은 그대로, 반복 업무는 더 간결하게.</p></header><div role="status" className="orbit-notice">{busy?'처리 중입니다…':message}</div><div className="metrics"><article>등록 상품<strong>{state.products.length}개</strong></article><article>총 재고<strong>{state.products.reduce((n:number,p:Row)=>n+p.stock,0)}개</strong></article><article>판매 매출<strong>{money(state.summary.revenue)}</strong></article><article>판매 이익<strong>{money(state.summary.profit)}</strong></article></div>
+ {tab==='products'&&<><div className="toolbar"><input aria-label="상품 검색" placeholder="상품명 · 상품코드 검색" value={query} onChange={e=>setQuery(e.target.value)}/><button className="primary" onClick={()=>{setForm(initial);setEditing(null);setShowForm(true);}}>상품 등록</button></div>{showForm&&<form className="panel product-form" onSubmit={saveProduct}><h2>{editing?'상품 정보 수정':'새 상품 등록'}</h2><div className="form-grid">{Object.entries({name:'상품명',sku:'상품코드',options:'옵션',condition:'상태',measurements:'입력한 실측',delivery_terms:'배송 조건',sale_price:'판매가 (원)',purchase_cost:'개당 매입가',inbound_shipping_unit:'개당 사입 배송비',packaging_cost:'개당 포장비',fee_bps:'수수료 (1% = 100)',stock:'초기 재고'}).filter(([k])=>!editing||k!=='stock').map(([key,label])=><label key={key}>{label}<input required={key==='name'} type={typeof form[key as keyof typeof form]==='number'?'number':'text'} min="0" max={key==='fee_bps'?10000:undefined} value={form[key as keyof typeof form]} onChange={e=>setForm({...form,[key]:typeof form[key as keyof typeof form]==='number'?Number(e.target.value):e.target.value})}/></label>)}</div><label>확인된 추가 정보<textarea value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})}/></label><div className="toolbar"><button disabled={busy} className="primary">상품 저장</button><button type="button" onClick={()=>setShowForm(false)}>닫기</button></div></form>}<div className="product-grid">{state.products.filter((p:Row)=>(p.data.name+' '+p.data.sku).toLowerCase().includes(query.toLowerCase())).map((p:Row)=><article className="panel" key={p.id}><span className="overline">{p.data.sku||'상품코드 미입력'}</span><h2>{p.data.name}</h2><p>{p.data.options||'옵션 미입력'} · 재고 {p.stock}개</p><strong>{money(p.data.sale_price)}</strong><div className="toolbar"><button onClick={()=>{choose(p.id);setTab('images');}}>이미지 · 판매글 제작</button><button onClick={()=>{setEditing(p);setForm({...initial,...p.data,stock:p.stock});setShowForm(true);}}>수정</button><button disabled={busy} onClick={()=>work(async()=>{const n=prompt('입고 수량');if(n===null)return;if(!/^[1-9]\d*$/.test(n))throw Error('양의 정수를 입력하세요.');await api('stock',{id:crypto.randomUUID(),product_id:p.id,qty:Number(n),reason:'검수 후 입고'});await refresh();})}>입고</button></div></article>)}</div>{!state.products.length&&<section className="empty panel"><h2>첫 상품을 등록해 주세요.</h2><p>상품 등록 → 사진 검수 → 디자인 적용 → 판매글 → 판매 기록</p></section>}</>}
+ {tab==='images'&&<><label className="product-picker">작업할 상품<select value={selected} onChange={e=>choose(e.target.value)}><option value="">상품 선택</option>{state.products.map((p:Row)=><option key={p.id} value={p.id}>{p.data.name} · {p.data.options}</option>)}</select></label>{product&&<><section className="panel"><h2>01 원본 업로드 · 보정</h2><p>원본은 SHA-256과 함께 별도 보관합니다. 단색 배경 사진에 자동 제거를 적용한 뒤 직접 검수해 주세요.</p><input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} aria-label="원본 사진 업로드" onChange={e=>{const f=e.target.files?.[0];if(f)work(async()=>{if(f.size>6*1024*1024)throw Error('사진은 6MB 이하로 선택하세요.');const a=await upload(`product=${selected}&kind=original`,f);await refresh();await openOriginal(a);});e.target.value='';}}/><div className="asset-strip">{state.assets.filter((a:Row)=>a.product_id===selected&&a.kind==='original').map((a:Row)=><button key={a.id} onClick={()=>work(()=>openOriginal(a))}><img src={'/api/assets/'+a.id} alt="보관된 원본"/></button>)}</div><div className="asset-strip">{state.assets.filter((a:Row)=>a.product_id===selected&&a.kind==='mask').map((a:Row)=><button key={a.id} onClick={()=>work(()=>openCorrection(a))}><img src={'/api/assets/'+a.id} alt="저장된 보정본 불러오기"/></button>)}</div><div className="comparison"><div><h3>보존된 원본</h3>{source?<img src={'/api/assets/'+source.id} alt="원본 상품 사진"/>:<p>원본 사진을 선택하세요.</p>}</div><div><h3>검수 · 수동 보정</h3><canvas ref={canvas} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);painting.current=true;paint(e);}} onPointerMove={paint} onPointerUp={()=>painting.current=false} onPointerCancel={()=>painting.current=false}/></div></div>{source&&<><div className="toolbar"><button onClick={autoMask}>단색 배경 자동 제거</button><button onClick={()=>setErase(!erase)}>{erase?'지우기 모드':'원본 복원 모드'}</button><label>브러시<input type="range" min="5" max="100" value={brush} onChange={e=>setBrush(+e.target.value)}/></label><button onClick={()=>work(()=>openOriginal(source))}>보정 초기화</button><button className="primary" disabled={busy} onClick={()=>work(saveMask)}>검수 완료 · 보정본 저장</button></div><small className="hash">원본 SHA-256: {source.hash}</small></>}</section><section className="panel"><h2>02 고정 디자인 적용</h2><p>{state.template.locked?'확정된 디자인을 모든 상품에 동일하게 적용합니다.':'디자인 · 백업 화면에서 디자인을 저장하고 잠가 주세요.'}</p><button disabled={busy||!mask} className="primary" onClick={()=>work(compose)}>판매 이미지 제작</button>{render&&<div className="render-preview"><img src={'/api/assets/'+render} alt="완성 판매 이미지"/><a href={'/api/assets/'+render} download="orbit-listing.png">PNG 내려받기</a></div>}<div className="asset-strip">{state.assets.filter((a:Row)=>a.product_id===selected&&a.kind==='render').map((a:Row)=><button key={a.id} onClick={()=>setRender(a.id)}><img src={'/api/assets/'+a.id} alt="보관된 판매 이미지"/></button>)}</div></section><section className="panel"><h2>03 채널별 판매글</h2><select aria-label="판매글 채널" value={channel} onChange={e=>{setChannel(e.target.value);setDraft('');}}>{['당근','번개장터','스마트스토어'].map(c=><option key={c}>{c}</option>)}</select><button disabled={busy} onClick={()=>work(async()=>{const d=await api('drafts',{product_id:selected,channel});setDraft(d.body);setMessage('등록된 사실로 판매글 초안을 만들었습니다.');})}>초안 만들기</button><textarea aria-label="판매글 내용" rows={10} value={draft} onChange={e=>setDraft(e.target.value)}/><div className="toolbar"><button disabled={!draft||busy} onClick={()=>work(async()=>{await api('drafts',{product_id:selected,channel,body:draft});setMessage('수정한 판매글을 저장했습니다.');})}>수정본 저장</button><button disabled={!draft} onClick={()=>work(async()=>{await navigator.clipboard.writeText(draft);setMessage('판매글을 복사했습니다.');})}>판매글 복사</button><button onClick={()=>{setDraft(state.drafts.find((d:Row)=>d.product_id===selected&&d.channel===channel)?.body||'');}}>최근 저장본 불러오기</button></div></section></>}</>}
+ {tab==='sales'&&<><section className="panel"><h2>판매 기록</h2><form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);work(async()=>{const p=state.products.find((p:Row)=>p.id===f.get('product_id'));if(!p)throw Error('상품을 선택해 주세요.');await api('sales',{id:crypto.randomUUID(),product_id:p.id,channel:f.get('channel'),qty:Number(f.get('qty')),unit_price:p.data.sale_price,discount:Number(f.get('discount')),shipping_actual:Number(f.get('shipping_actual')),shipping_charged:Number(f.get('shipping_charged'))});await refresh();setMessage('판매와 재고·비용 스냅샷을 함께 기록했습니다.');});}}><div className="form-grid"><label>상품<select name="product_id" required>{state.products.map((p:Row)=><option key={p.id} value={p.id}>{p.data.name} · 재고 {p.stock}</option>)}</select></label><label>채널<select name="channel">{['당근','번개장터','스마트스토어'].map(c=><option key={c}>{c}</option>)}</select></label>{[['qty','수량',1],['discount','총 할인',0],['shipping_actual','발송 배송비',0],['shipping_charged','받은 배송비',0]].map(([k,l,n])=><label key={k}>{l}<input name={String(k)} type="number" min={Number(n)} defaultValue={n} required/></label>)}</div><button disabled={busy||!state.products.length} className="primary">판매 확정 · 재고 차감</button></form></section><div className="table-wrap"><table><thead><tr><th>상품</th><th>수량</th><th>매출</th><th>비용</th><th>이익 / 마진</th><th>상태</th></tr></thead><tbody>{state.sales.map((s:Row)=><tr key={s.id}><td>{s.data.product.name}</td><td>{s.qty}</td><td>{money(s.data.revenue)}</td><td>{money(s.data.cost)}</td><td>{money(s.data.profit)} / {s.data.margin_pct}%</td><td>{s.status==='complete'?<button disabled={busy} onClick={()=>work(async()=>{if(!confirm('판매를 취소하고 재고를 복원할까요?'))return;await api('sales/'+s.id+'/cancel',{});await refresh();})}>판매 취소</button>:'취소 완료'}</td></tr>)}</tbody></table></div><p>상단 합계에서 취소 판매는 제외합니다. 판매 당시 비용을 보존합니다.</p></>}
+ {tab==='settings'&&<><section className="panel"><h2>반복 적용할 브랜드 디자인</h2><p>{state.template.locked?'잠긴 디자인 · 버전 '+state.template.version:'디자인을 저장한 뒤 확정·잠금하세요.'}</p><div className="form-grid">{Object.entries({title:'브랜드 제목',subtitle:'부제',background:'배경색',accent:'포인트 색'}).map(([key,label])=><label key={key}>{label}<input disabled={!!state.template.locked} type={['background','accent'].includes(key)?'color':'text'} value={design[key as keyof typeof design]} onChange={e=>setDesign({...design,[key]:e.target.value})}/></label>)}</div><div className="toolbar"><button disabled={busy||!!state.template.locked} onClick={()=>work(async()=>{await api('template',{...design,version:state.template.version},'PUT');await refresh();})}>디자인 저장</button><button disabled={busy||!state.template.version} className="primary" onClick={()=>work(async()=>{if(state.template.locked&&!confirm('디자인 잠금을 해제할까요? 기존 제작본은 유지됩니다.'))return;await api('template/lock',{version:state.template.version,locked:!state.template.locked});await refresh();})}>{state.template.locked?'잠금 해제':'확정 · 잠금'}</button></div></section><section className="panel"><h2>업무 자료 백업</h2><p>상품·사진·디자인·판매 기록을 함께 내려받습니다. 이 버전의 통합 백업은 사진 합계 12MB까지 지원합니다.</p><button disabled={busy} onClick={()=>work(downloadBackup)}>전체 백업 내려받기</button><label>빈 업무 공간에 복원<input type="file" accept=".json" disabled={busy||state.products.length>0} onChange={e=>{const f=e.target.files?.[0];if(f)work(async()=>{if(f.size>20*1024*1024)throw Error('백업 한도는 20MB입니다.');if(!confirm('검증 후 빈 저장소에 복원할까요?'))return;await api('restore',JSON.parse(await f.text()));await refresh();setMessage('백업을 복원했습니다.');});e.target.value='';}}/></label></section></>}
+ <footer>ORBIT STUDIO · 승인된 데이터로 만드는 일상의 업무 자동화</footer></main></div>;
 }

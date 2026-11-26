@@ -88,7 +88,7 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
  }
  if(path[0]==='template'&&path[1]==='lock'&&method==='POST'){
   const b=z.object({version:z.number().int().positive(),locked:z.boolean()}).strict().parse(await json(request));
-  const r=await db.prepare("UPDATE templates SET locked=? WHERE id='brand' AND version=?").bind(Number(b.locked),b.version).run();if(!r.meta.changes)throw new Fault(409,'디자인을 먼저 저장해 주세요.');return reply(await template(db));
+  const r=await db.prepare("UPDATE templates SET locked=?,version=version+1 WHERE id='brand' AND version=?").bind(Number(b.locked),b.version).run();if(!r.meta.changes)throw new Fault(409,'디자인을 먼저 저장해 주세요.');return reply(await template(db));
  }
  if(path[0]==='drafts'&&method==='POST'){
   const b=z.object({product_id:uid,channel:z.enum(['당근','번개장터','스마트스토어']),body:z.string().max(10000).optional()}).strict().parse(await json(request));const p=await product(db,b.product_id);const body=b.body??listing(p.data,b.channel);const id=crypto.randomUUID();
@@ -108,12 +108,20 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
    if(kind==='render'){
     const t=await template(db);if(!t.locked||String(t.version)!==url.searchParams.get('version'))throw new Fault(409,'최신 디자인을 확정·잠근 후 제작해 주세요.');
     const mask=await db.prepare("SELECT * FROM assets WHERE id=? AND product_id=? AND kind='mask'").bind(uid.parse(url.searchParams.get('mask')),productId).first<any>();if(!mask||JSON.parse(mask.data).source_id!==source.id)throw new Fault(400,'검수한 마스크를 먼저 저장해 주세요.');
-    meta.template=t;meta.product=p.data;meta.mask_id=mask.id;meta.mask_sha256=mask.hash;
+    if(String(p.revision)!==url.searchParams.get('revision'))throw new Fault(409,'상품 정보가 변경되었습니다. 새로 불러온 뒤 제작해 주세요.');
+    const maskObject=await bucket.get(mask.key);if(!maskObject||await sha256(await maskObject.arrayBuffer())!==mask.hash)throw new Fault(409,'보정본 무결성 검사가 실패했습니다.');
+    meta.product_revision=p.revision;meta.template=t;meta.product=p.data;meta.mask_id=mask.id;meta.mask_sha256=mask.hash;
    }else meta.reviewed=true;
   }
   const bytes=await limitedBytes(request,MAX_FILE),mime=imageMime(bytes);if(kind!=='original'&&mime!=='image/png')throw new Fault(400,'보정·완성 이미지는 PNG만 지원합니다.');
   const id=crypto.randomUUID(),hash=await sha256(bytes),key=`${kind}/${id}`;await bucket.put(key,bytes,{httpMetadata:{contentType:mime}});
-  await db.prepare('INSERT INTO assets(id,product_id,kind,key,hash,mime,size,data,created) VALUES(?,?,?,?,?,?,?,?,?)').bind(id,productId,kind,key,hash,mime,bytes.length,JSON.stringify(meta),now()).run();return reply({id,hash,kind,data:meta},201);
+  try {
+   const values=[id,productId,kind,key,hash,mime,bytes.length,JSON.stringify(meta),now()];
+   const statement=kind==='render'
+    ?db.prepare("INSERT INTO assets(id,product_id,kind,key,hash,mime,size,data,created) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM products WHERE id=? AND revision=?) AND EXISTS(SELECT 1 FROM templates WHERE id='brand' AND locked=1 AND version=?)").bind(...values,productId,p.revision,meta.template.version)
+    :db.prepare('INSERT INTO assets(id,product_id,kind,key,hash,mime,size,data,created) VALUES(?,?,?,?,?,?,?,?,?)').bind(...values);
+   const saved=await statement.run();if(!saved.meta.changes)throw new Fault(409,'상품 또는 디자인이 변경되었습니다. 새로 제작해 주세요.');
+  } catch(error) { await bucket.delete(key); throw error; } return reply({id,hash,kind,data:meta},201);
  }
  if(path[0]==='backup'&&method==='GET'){
   const results=await db.batch(tableNames.map(t=>db.prepare(`SELECT * FROM ${t}`)));const tables:any={};tableNames.forEach((t,i)=>tables[t]=results[i].results);

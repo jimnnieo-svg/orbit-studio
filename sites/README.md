@@ -1,3 +1,24 @@
+# ORBIT STUDIO Sites 구현 상태
+
+현재 구현과 검증 기록: [../docs/AX_STATUS_20261126.md](../docs/AX_STATUS_20261126.md).
+
+- 상품·옵션·원본 SHA-256·단색 배경 제거/수동 보정·디자인 잠금·Canvas 이미지·판매글·판매/취소·입고·JSON 백업을 구현했다.
+- 다채널 XLSX/CSV 주문 통합과 부서별 권한은 기존 FastAPI `/ax`에서만 지원한다.
+- 실제 Site 등록/게시/Push는 실행하지 않았다. `.openai/hosting.json`에는 승인 전 project_id를 넣지 않는다.
+- `npm run build`, `node --test tests/commerce.test.mjs`로 로컬 검증한다.
+- 최초 빈 로컬 DB 초기화: 빌드 후 아래 명령을 한 번만 실행한다. 기존 DB에는 재실행하지 않는다.
+
+```powershell
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_commerce.sql
+npm run dev -- --host 127.0.0.1
+```
+
+표시된 로컬 주소에서 ChatGPT 로그인 버튼을 누르면 공식 개발 플러그인의 `local_seedy` 계정으로 들어간다. 실제 서비스는 `ORBIT_ADMIN_ID`가 없는 경우 503으로 차단한다. 개발 인증은 배포 빌드에 포함되지 않는다. `ORBIT_PREVIEW_STATE`는 격리 테스트 저장소 경로를 바꾸는 로컬 옵션이다.
+
+브라우저 E2E는 기존 자료를 보호하기 위해 빈 테스트 저장소에서만 시작한다. 해당 경로로 마이그레이션·dev 실행 후 상위 폴더의 `scripts/sites_browser_e2e.py`를 실행한다. 정상 종료 후 dev를 다시 시작하고 `--reconnect`로 보존을 확인한다. 사진·DB를 삭제하는 초기화 명령을 자동 실행하지 않는다.
+
+---
+
 # vinext-starter
 
 A clean full-stack starter running on [vinext](https://github.com/cloudflare/vinext), with optional Cloudflare D1 and Drizzle support.

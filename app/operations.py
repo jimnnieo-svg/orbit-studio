@@ -17,10 +17,18 @@ from . import storage
 
 TABLES = ("template", "products", "photos", "sales", "stock_movements", "design_messages", "drafts", "posters")
 SERIAL_TABLES = TABLES[1:]
+AX_TABLES = ("ax_mappings", "ax_batches", "ax_files", "ax_rows", "ax_orders", "ax_events")
 
 
 def snapshot(con):
-    return {table: [dict(row) for row in con.execute(f"SELECT * FROM {table} ORDER BY id")] for table in TABLES}
+    if isinstance(con, sqlite3.Connection) or not os.getenv("DATABASE_URL"):
+        available = {row[0] for row in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    else:
+        available = {row[0] for row in con.execute("SELECT table_name FROM information_schema.tables WHERE table_schema=current_schema()")}
+    tables = TABLES + tuple(t for t in AX_TABLES if t in available)
+    if any(t in available for t in AX_TABLES) and not all(t in available for t in AX_TABLES):
+        raise ValueError("Incomplete AX schema; initialize the application before backup")
+    return {table: [dict(row) for row in con.execute(f"SELECT * FROM {table} ORDER BY id")] for table in tables}
 
 
 def referenced_files(data):
@@ -49,7 +57,7 @@ def write_bundle(output, data, files):
         if key in expected and expected[key] != digest:
             raise ValueError("Original hash mismatch: " + key)
         hashes[key] = digest
-    manifest = {"format": 1, "created_at": now(), "tables": data, "files": hashes}
+    manifest = {"format": 2 if "ax_orders" in data else 1, "created_at": now(), "tables": data, "files": hashes}
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, "x", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("database.json", json.dumps(manifest, ensure_ascii=False))
@@ -113,7 +121,8 @@ def inspect_bundle(source):
         if archive.getinfo("database.json").file_size > 100 * 1024**2:
             raise ValueError("Database manifest too large")
         manifest = json.loads(archive.read("database.json"))
-        if manifest.get("format") != 1 or set(manifest["tables"]) != set(TABLES):
+        expected_tables = TABLES + AX_TABLES if manifest.get("format") == 2 else TABLES
+        if manifest.get("format") not in (1, 2) or set(manifest["tables"]) != set(expected_tables):
             raise ValueError("Unsupported backup format")
         files = manifest["files"]
         if set(i.filename for i in entries) != {"database.json", *files}:
@@ -140,11 +149,14 @@ def restore(source, apply=False):
     if storage.enabled() and storage.client().list_objects_v2(Bucket=os.environ['S3_BUCKET'], MaxKeys=1).get('KeyCount',0):
         raise ValueError('Restore requires a new empty object bucket')
     init_db()
+    from .ax_db import init_ax_db
+    init_ax_db()
+    tables = TABLES + AX_TABLES
     with connect() as con:
         con.execute("BEGIN IMMEDIATE")
         if os.getenv("DATABASE_URL"):
-            con.execute("LOCK TABLE " + ",".join(TABLES) + " IN ACCESS EXCLUSIVE MODE")
-        for table in TABLES[1:]:
+            con.execute("LOCK TABLE " + ",".join(tables) + " IN ACCESS EXCLUSIVE MODE")
+        for table in tables[1:]:
             if con.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]:
                 raise ValueError("Target is not empty. Restore into a NEW database and NEW media location.")
         template = dict(con.execute("SELECT * FROM template WHERE id=1").fetchone())
@@ -152,12 +164,12 @@ def restore(source, apply=False):
             raise ValueError("Target template has been edited; use a new database")
         # Validate columns before any copy. Names come from the actual target schema.
         columns = {}
-        for table in TABLES:
+        for table in tables:
             if os.getenv("DATABASE_URL"):
                 columns[table] = {r[0] for r in con.execute("SELECT column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name=?", (table,))}
             else:
                 columns[table] = {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}
-            if any(not set(row).issubset(columns[table]) for row in manifest["tables"][table]):
+            if any(not set(row).issubset(columns[table]) for row in manifest["tables"].get(table, [])):
                 raise ValueError("Unsupported database columns")
         with zipfile.ZipFile(source) as archive:
             for key, digest in manifest["files"].items():
@@ -173,12 +185,12 @@ def restore(source, apply=False):
                         shutil.copyfileobj(src,dst)
                 storage.publish(path)
         con.execute("DELETE FROM template")  # Only the untouched default row in an empty target.
-        for table in TABLES:
-            for row in manifest["tables"][table]:
+        for table in tables:
+            for row in manifest["tables"].get(table, []):
                 names = list(row)
                 con.execute(f"INSERT INTO {table} ({','.join(names)}) VALUES ({','.join('?' for _ in names)})", list(row.values()))
             restored = [dict(row) for row in con.execute(f"SELECT * FROM {table} ORDER BY id")]
-            expected = sorted(manifest["tables"][table], key=lambda row:row["id"])
+            expected = sorted(manifest["tables"].get(table, []), key=lambda row:row["id"])
             if len(restored) != len(expected) or any(any(actual[key]!=value for key,value in saved.items()) for actual,saved in zip(restored,expected)):
                 raise ValueError("Restored row verification failed: "+table)
         if os.getenv("DATABASE_URL"):

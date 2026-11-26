@@ -59,6 +59,8 @@ export default defineConfig(async ({ command }) => {
       cloudflare({
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
         inspectorPort: false,
+        remoteBindings: false,
+        persistState: { path: process.env.ORBIT_PREVIEW_STATE || ".wrangler/state" },
         config: {
           ...localBindingConfig,
           ...(command === "serve"

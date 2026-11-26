@@ -36,11 +36,17 @@ from .auth import AccessControl, router as auth_router, validate_config, cloud
 async def lifespan(app):
     validate_config()
     init_db()
+    from .ax_db import init_ax_db
+    from .ax_auth import validate_users
+    validate_users()
+    init_ax_db()
     yield
 
 app = FastAPI(lifespan=lifespan, title='ORBIT STUDIO', description='Original-preserving listing, stock, sales and profit automation', version='0.2.0')
 app.add_middleware(AccessControl)
 app.include_router(auth_router)
+from .ax import router as ax_router
+app.include_router(ax_router)
 app.mount('/static', StaticFiles(directory=str(ROOT/'web')), name='static')
 
 class ProductIn(BaseModel):
@@ -655,6 +661,8 @@ def cancel_sale(sale_id:int):
         if not row:
             con.rollback(); raise HTTPException(404,'판매 내역이 없습니다.')
         s=dict(row)
+        if con.execute('SELECT id FROM ax_orders WHERE sale_id=?',(sale_id,)).fetchone():
+            raise HTTPException(409,'AX 주문 관리 화면에서 취소·반품해 주세요.')
         if s['status']!='complete':
             con.rollback(); raise HTTPException(409,'이미 취소된 판매 내역입니다.')
         con.execute("UPDATE sales SET status='cancelled',cancelled_at=? WHERE id=?",(now(),sale_id))

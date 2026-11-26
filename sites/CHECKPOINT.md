@@ -1,9 +1,5 @@
-# Sites implementation checkpoint
+# Sites checkpoint — 2026-11-26
 
-This branch preserves work in progress as of 2026-11-26. The official Vinext starter,
-D1 schema and commerce service sources are present, but NOT verified or deployable yet.
-Dependency installation failed with ENOSPC (C: free space 0 bytes). Only the incomplete
-node_modules created in this task was removed; existing user data was not touched.
-No Site was registered or deployed, and no paid API/service was used.
-Pending: migrations/transaction triggers, UI, build/type checks, D1/R2 and browser tests.
-The original FastAPI app remains the verified operational baseline at bf34a41.
+과거 저장공간 부족으로 중단됐던 초안에서 개발을 재개했다. 상품·사진·디자인·판매·백업 화면과 D1 스키마/재고 트리거를 구현했다. 실제 실행 결과와 남은 항목은 [AX_STATUS_20261126.md](../docs/AX_STATUS_20261126.md)를 따른다.
+
+기존 로컬 FastAPI/SQLite와 별도 구현이다. 아직 AX 주문 통합·부서 권한을 Worker로 이식하지 않았다. 실제 Site 등록·원격 Push·배포는 하지 않았다.
