@@ -1,0 +1,3 @@
+# Optional: better background removal (downloads the model when first used)
+# Note: third-party model weights may carry separate commercial licenses.
+rembg[cpu]>=2.0.60

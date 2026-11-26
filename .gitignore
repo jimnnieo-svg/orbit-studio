@@ -1,0 +1,28 @@
+# Local virtual environments and generated caches
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*.log
+.DS_Store
+.vscode/
+.idea/
+
+# Sensitive configuration: only the empty example is safe
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local product photos, uploads, backups and business records
+data/
+browser_test_data/
+private_assets/
+backups/
+*.db
+*.sqlite
+*.sqlite3
+*.zip
+sample_photos/*
+!sample_photos/README.md

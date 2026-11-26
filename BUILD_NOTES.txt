@@ -1,0 +1,6 @@
+ORBIT STUDIO v0.1 personal MVP
+Date: 2026-11-26
+Validation: 12 pytest tests passed; web/app.js syntax checked with Node.
+UI screenshot auto QA: attempted; Chromium browser navigation blocked by sandbox administrator, therefore full visual/end-to-end browser QA is NOT claimed.
+GPT live API: not called (no user's API key). GPT background generation code is opt-in.
+All sample photos are from the current conversation and are for private use only.
