@@ -1,0 +1,44 @@
+{
+  "python": {
+    "passed": 70,
+    "failed": 0,
+    "skipped": 3,
+    "reason": "No TEST_DATABASE_URL for PostgreSQL integration"
+  },
+  "sites_full_run": {
+    "passed": 110,
+    "failed": 0,
+    "includes_parent_groups": true
+  },
+  "sites_final_purchase_run": {
+    "passed": 27,
+    "failed": 0,
+    "overlaps_full_run": true
+  },
+  "browser": {
+    "workflow": 12,
+    "photo": 4,
+    "mapping_price": 4,
+    "failed": 0
+  },
+  "typescript_exit_code": 0,
+  "official_sites_build_exit_code": 0,
+  "live_site_updated": false,
+  "paid_calls": 0,
+  "fixtures_git_bytes_verified": 13,
+  "temporary_preview_removed": true,
+  "c_free_gib": 11.09,
+  "backup": {
+    "private_repo": "jimnnieo-svg/orbit-studio",
+    "proposed_branch": "codex/backup-orbit-purchases-20261127",
+    "remote_base": "6c5b2d97dff98ccf46bcd2670898205ba74feaac",
+    "implementation_commit": "4aad43bf844fa3fd836a75c9636891f26196ef99",
+    "prior_unpushed_commits": [
+      "d89c48b6b3311c1e90a124b7c54ca055fcf8c407",
+      "e5379a2715e4d2a2dd208d5d6272d346f5546346"
+    ],
+    "final_commit": "follow-up validation commit on codex/orbit-purchase-capture",
+    "push_performed": false
+  },
+  "retained": "Synthetic fixtures, reports, screenshots and one final Sites dist build; existing user data and previous untracked evidence preserved"
+}
