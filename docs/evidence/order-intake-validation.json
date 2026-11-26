@@ -1,0 +1,34 @@
+{
+  "date": "2026-11-27",
+  "branch": "codex/orbit-order-intake",
+  "base": "83d8d8000b8bf0776b83a57a61724a74698793a5",
+  "python": {
+    "passed": 70,
+    "skipped": 3,
+    "failed": 0,
+    "seconds": 175.98
+  },
+  "sites": {
+    "runner_passed": 69,
+    "parent_groups": 5,
+    "leaf_cases": 64,
+    "failed": 0,
+    "seconds": 96.7798533
+  },
+  "typescript": "passed",
+  "worker_build": "passed",
+  "online_test": false,
+  "published": false,
+  "pushed": false,
+  "paid_services": false,
+  "manual_time_seconds": null,
+  "savings_rate": null,
+  "browser": {
+    "passed_groups": 12,
+    "failed": 0,
+    "restart_persistence": true,
+    "desktop_width": 1440,
+    "mobile_width": 390,
+    "physical_phone": false
+  }
+}

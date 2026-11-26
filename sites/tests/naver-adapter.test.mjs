@@ -1,0 +1,16 @@
+import test,{after} from 'node:test';
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+import {mkdir,rm} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+const root=resolve('.sites-runtime','naver-test-'+crypto.randomUUID());await mkdir(root,{recursive:true});await build({entryPoints:['lib/naver-adapter.ts'],outfile:resolve(root,'adapter.mjs'),platform:'node',format:'esm',bundle:true});const {collectNaver,mockNaver,ProviderError}=await import(pathToFileURL(resolve(root,'adapter.mjs')).href);after(()=>rm(root,{recursive:true,force:true}));
+const products=['A','B'].map(id=>({id,data:JSON.stringify({sku:id,options:'블루',sale_price:3000,fee_bps:300})}));
+test('Naver mock pages and explicit cancellation normalize without customer data',async()=>{const rows=await collectNaver(mockNaver(products));assert.equal(rows.length,2);assert.equal(rows[0].status,'paid');assert.equal(rows[0].fee_rate,3);assert.equal((await collectNaver(mockNaver(products,true)))[0].status,'cancelled');assert.equal(rows[0].phone,undefined);});
+test('duplicate changed IDs are deduplicated',async()=>{const base=mockNaver(products);base.changes=async()=>({data:{lastChangeStatuses:[{productOrderId:'SIM-NAVER-A'},{productOrderId:'SIM-NAVER-A'}]}});assert.equal((await collectNaver(base)).length,1);});
+test('missing details stop before any import',async()=>{const base=mockNaver(products);base.details=async()=>({data:[]});await assert.rejects(collectNaver(base),/누락/);});
+test('401 and 403 fail promptly without credential retry',async()=>{for(const status of [401,403]){const base=mockNaver(products);let count=0;base.changes=async()=>{count++;throw new ProviderError(status);};await assert.rejects(collectNaver(base,async()=>{}),/인증/);assert.equal(count,1);}});
+test('429 and 503 retry bounded, repeated failure stops',async()=>{const base=mockNaver(products),original=base.changes;let count=0;base.changes=async(cursor)=>{if(count++<2)throw new ProviderError(count===1?429:503);return original(cursor);};assert.equal((await collectNaver(base,async()=>{})).length,2);base.changes=async()=>{throw new ProviderError(503);};await assert.rejects(collectNaver(base,async()=>{}),/수집에 실패/);});
+test('pagination cycle, unknown status and missing verified fee reject',async()=>{const base=mockNaver(products);base.changes=async()=>({data:{lastChangeStatuses:[],more:{moreFrom:'same',moreSequence:1}}});await assert.rejects(collectNaver(base),/반복/);for(const field of ['status','fee_rate']){const b=mockNaver(products),orig=b.details;b.details=async(ids)=>{const result=await orig(ids);delete result.data[0].normalized[field];return result;};await assert.rejects(collectNaver(b));}});
+
+test('alphanumeric order IDs containing e survive normalization; numeric scientific notation rejects',async()=>{const b=mockNaver([{id:'12e34-a',data:JSON.stringify({sku:'SKU-12E34',options:'블루',sale_price:3000,fee_bps:300})}]);assert.equal((await collectNaver(b))[0].order_id,'SIM-NAVER-12e34-a');const original=b.details;b.details=async(ids)=>{const result=await original(ids);result.data[0].normalized.order_id='1.23E+15';return result;};await assert.rejects(collectNaver(b));});

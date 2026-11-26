@@ -1,3 +1,4 @@
+import {shopAPI,expireReservations} from './shop-service';
 import { z } from 'zod';
 import {authorize,allow,reply as accessReply,boundedJSON} from './access';
 import {axAPI} from './ax-service';
@@ -39,6 +40,7 @@ async function sameRetry(db:D1Database,id:string,kind:'sales'|'movements',body:a
 }
 export async function handle(request:Request,env:Env,dev=false):Promise<Response> {
  try {
+ if(new URL(request.url).pathname.startsWith('/api/shop/'))return await shopAPI(request,env,dev,new URL(request.url).pathname.slice(5).split('/'));
  if(request.method==='GET'&&new URL(request.url).pathname==='/api/identity'){const id=request.headers.get('oai-authenticated-user-id');if(!id)throw new Fault(401,'로그인이 필요합니다.');return reply({id});}
  const actor=await authorize(request,env,dev);
  const url=new URL(request.url), path=url.pathname.replace(/^\/api\/?/,'').split('/'),method=request.method;
@@ -49,6 +51,7 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
  const db=env.DB,bucket=env.BUCKET;
  if(['backups','restores'].includes(path[0])){allow(actor,'admin');return await backupAPI(request,db,bucket,actor,path);}
  if(!['GET','HEAD'].includes(method)&&await db.prepare("SELECT 1 FROM restore_jobs WHERE status='staging'").first())throw new Fault(409,'복원이 진행 중입니다. 복원을 완료하거나 취소한 뒤 작업하세요.');
+ await expireReservations(db);
  if(path[0]==='ax')return await axAPI(request,db,actor,path);
  if(path[0]==='members'){
   allow(actor,'admin');
@@ -92,7 +95,7 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
   const retry=await sameRetry(db,b.id,'sales',b);if(!retry||!result.success)throw new Fault(409,'재고가 부족하거나 상품이 변경되었습니다. 확인 후 다시 판매해 주세요.');return reply(decode(retry),201);
  }
  if(path[0]==='sales'&&path[2]==='cancel'&&method==='POST'){
-  const id=uid.parse(path[1]);if(await db.prepare('SELECT 1 FROM ax_orders WHERE sale_id=?').bind(id).first())throw new Fault(409,'주문 화면에서 취소·반품 처리하세요.');const r=await db.prepare("UPDATE sales SET status='cancelled' WHERE id=? AND status='complete'").bind(id).run();
+  const id=uid.parse(path[1]);if(await db.prepare('SELECT 1 FROM ax_orders WHERE sale_id=?').bind(id).first()||await db.prepare('SELECT 1 FROM shop_lines WHERE sale_id=?').bind(id).first())throw new Fault(409,'주문 화면에서 취소·반품 처리하세요.');const r=await db.prepare("UPDATE sales SET status='cancelled' WHERE id=? AND status='complete'").bind(id).run();
   if(!r.meta.changes&&!await db.prepare('SELECT id FROM sales WHERE id=?').bind(id).first())throw new Fault(404,'판매 기록이 없습니다.');return reply({ok:true});
  }
  if(path[0]==='template'&&method==='PUT'){
@@ -139,7 +142,7 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
   } catch(error) { await bucket.delete(key); throw error; } return reply({id,hash,kind,data:actor.role==='marketing'?{source_id:meta.source_id,mask_id:meta.mask_id}:meta},201);
  }
  if(path[0]==='backup'&&method==='GET'){
-  if(await db.prepare('SELECT 1 FROM ax_batches LIMIT 1').first())throw new Fault(409,'주문 이력을 포함하는 분할 백업을 사용하세요.');
+  if(await db.prepare('SELECT 1 FROM ax_batches LIMIT 1').first()||await db.prepare('SELECT 1 FROM shop_orders LIMIT 1').first()||await db.prepare('SELECT 1 FROM shop_listings LIMIT 1').first())throw new Fault(409,'주문 이력을 포함하는 분할 백업을 사용하세요.');
   const results=await db.batch(tableNames.map(t=>db.prepare(`SELECT * FROM ${t}`)));const tables:any={};tableNames.forEach((t,i)=>tables[t]=results[i].results);
   if(tables.assets.reduce((a:number,r:any)=>a+r.size,0)>MAX_BACKUP)throw new Fault(413,'이 버전의 통합 백업 한도(사진 합계 12MB)를 초과했습니다. 저장소별 내보내기가 필요합니다.');
   const files:any[]=[];for(const asset of tables.assets){const obj=await bucket.get(asset.key);if(!obj)throw new Fault(409,'누락된 사진이 있어 백업을 중단했습니다.');const bytes=new Uint8Array(await obj.arrayBuffer());if(await sha256(bytes)!==asset.hash)throw new Fault(409,'사진 해시가 달라 백업을 중단했습니다.');let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));files.push({id:asset.id,base64:btoa(binary)});}
@@ -159,6 +162,7 @@ export async function handle(request:Request,env:Env,dev=false):Promise<Response
  }
  throw new Fault(404,'요청한 기능을 찾을 수 없습니다.');
  }catch(error){
+  if(error instanceof Error&&/Reserved stock protected|Reserved stock unavailable/.test(error.message))return reply({error:'다른 주문이 예약한 재고입니다. 주문 가능 수량을 확인하세요.'},409);
   if(error instanceof Fault)return reply({error:error.message},error.status);
   if(error instanceof z.ZodError||error instanceof SyntaxError)return reply({error:'입력값 또는 백업 형식을 확인해 주세요.'},400);
   console.error('ORBIT request failed',error instanceof Error?error.message:'unknown');return reply({error:'저장하지 못했습니다. 새로 불러온 뒤 다시 시도해 주세요.'},500);

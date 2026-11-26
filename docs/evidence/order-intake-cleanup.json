@@ -1,0 +1,15 @@
+{
+  "removed": [
+    {
+      "path": "C:\\Users\\USER\\Documents\\orbit-studio\\sites\\.sites-runtime\\order-preview",
+      "bytes": 595480.0
+    },
+    {
+      "path": "C:\\Users\\USER\\Documents\\orbit-studio\\sites\\.sites-runtime\\schema-check",
+      "bytes": 74977.0
+    }
+  ],
+  "c_free_before_bytes": 11902779392,
+  "c_free_after_bytes": 11903500288,
+  "note": "Only task-created isolated synthetic preview and schema generation metadata; existing user data, prior Sites candidate and .wrangler/state preserved"
+}

@@ -1,0 +1,8 @@
+{
+  "scope": "this extension text sources, synthetic tests and docs only",
+  "files_scanned": 28,
+  "credential_pattern_findings": [],
+  "manual_review": "Synthetic phone 010-0000-0000 and address only; no live customer records, .env, data/, private images, DB or credentials included. Pattern scan is not proof of absence of all secrets.",
+  "remote_push": false,
+  "private_site_changed": false
+}

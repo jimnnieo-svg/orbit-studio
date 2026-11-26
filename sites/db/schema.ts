@@ -23,3 +23,5 @@ export const drafts = sqliteTable('drafts', {
 export const restoreClaims = sqliteTable('restore_claims', {id:text().primaryKey()});
 
 export * from './ax-schema';
+
+export * from './shop-schema';

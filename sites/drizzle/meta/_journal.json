@@ -15,6 +15,13 @@
       "when": 1795695413080,
       "tag": "0001_ax_integration",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795737600000,
+      "tag": "0002_customer_orders",
+      "breakpoints": true
     }
   ]
 }

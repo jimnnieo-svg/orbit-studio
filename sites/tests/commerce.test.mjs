@@ -12,7 +12,7 @@ await mkdir(root,{recursive:true});
 const bundle=resolve(root,'service.mjs');
 await build({entryPoints:['lib/service.ts'],outfile:bundle,bundle:true,platform:'node',format:'esm'});
 const {handle}=await import(pathToFileURL(bundle).href);
-const sql=((await readFile('drizzle/0000_commerce.sql','utf8'))+'\n--> statement-breakpoint\n'+(await readFile('drizzle/0001_ax_integration.sql','utf8'))).split('--> statement-breakpoint').map(s=>s.trim()).filter(Boolean);
+const sql=((await readFile('drizzle/0000_commerce.sql','utf8'))+'\n--> statement-breakpoint\n'+(await readFile('drizzle/0001_ax_integration.sql','utf8'))+'\n--> statement-breakpoint\n'+(await readFile('drizzle/0002_customer_orders.sql','utf8'))).split('--> statement-breakpoint').map(s=>s.trim()).filter(Boolean);
 const runtimes=[];
 after(async()=>{for(const mf of runtimes)await mf.dispose();assert(root.startsWith(resolve('.sites-runtime')+ '\\')||root.startsWith(resolve('.sites-runtime')+'/'));await rm(root,{recursive:true,force:true});});
 async function setup(){const mf=new Miniflare({modules:true,script:'export default {fetch(){return new Response("ok")}}',compatibilityDate:'2026-05-15',d1Databases:['DB'],r2Buckets:['BUCKET']});runtimes.push(mf);const DB=await mf.getD1Database('DB'),BUCKET=await mf.getR2Bucket('BUCKET');await DB.batch(sql.map(s=>DB.prepare(s)));return {DB,BUCKET,ORBIT_ADMIN_ID:'owner'};}

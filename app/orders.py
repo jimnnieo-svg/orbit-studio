@@ -51,7 +51,7 @@ def normalize(raw,mapping,channel):
     d={'channel':channel}
     for key in ('order_id','line_id','sku'):
         text=value(key)
-        if not text or len(text)>80 or text.startswith(('=','+','-','@','#')) or re.search(r'\d[Ee][+-]?\d',text):raise ValueError(FIELDS[key]+': 식별값 누락 또는 잘못된 값입니다.')
+        if not text or len(text)>80 or text.startswith(('=','+','-','@','#')) or re.fullmatch(r'\d+(?:\.\d+)?[Ee][+-]?\d+',text):raise ValueError(FIELDS[key]+': 식별값 누락 또는 잘못된 값입니다.')
         d[key]=text
     d['option']=value('option')
     d['qty']=numeric(value('qty'),'수량',max_value=100000)
