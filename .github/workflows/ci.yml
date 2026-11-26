@@ -1,0 +1,46 @@
+name: Verify ORBIT STUDIO
+on:
+  pull_request:
+  push:
+    branches: [main, feature/orbit-studio-mvp-stabilization]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: orbit_test
+          POSTGRES_PASSWORD: orbit_ci_test_only
+          POSTGRES_DB: orbit_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U orbit_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://orbit_test:orbit_ci_test_only@127.0.0.1:5432/orbit_test
+      ORBIT_IGNORE_DOTENV: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install -r requirements-lock.txt -r requirements-dev.txt
+      - run: python -m pytest tests -q
+      - run: node --check web/app.js && node --check web/login.js
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/browser_e2e.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-browser-evidence
+          path: browser_test_data/evidence/
+      - run: docker build -t orbit-studio-ci .
+# Deliberately no deployment credentials, push, merge, or automatic cloud deploy.

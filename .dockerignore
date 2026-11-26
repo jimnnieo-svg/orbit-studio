@@ -1,0 +1,11 @@
+*
+!app/
+!app/*.py
+!web/
+!web/*.html
+!web/*.js
+!web/*.css
+!requirements-lock.txt
+!Dockerfile
+!deploy/
+!deploy/*.sh

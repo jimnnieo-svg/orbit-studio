@@ -1,0 +1,39 @@
+# Review and approve provider costs before creating this Blueprint.
+# PostgreSQL and private S3 storage must be provisioned separately after approval.
+services:
+  - type: web
+    name: orbit-studio
+    runtime: docker
+    plan: standard
+    region: singapore
+    branch: feature/orbit-studio-mvp-stabilization
+    autoDeployTrigger: 'off'
+    healthCheckPath: /healthz
+    numInstances: 1
+    envVars:
+      - key: ORBIT_MODE
+        value: cloud
+      - key: ORBIT_STORAGE
+        value: s3
+      - key: ORBIT_IGNORE_DOTENV
+        value: '1'
+      - key: DATABASE_URL
+        sync: false
+      - key: ORBIT_PUBLIC_URL
+        sync: false
+      - key: ORBIT_ADMIN_USER
+        sync: false
+      - key: ORBIT_ADMIN_PASSWORD_HASH
+        sync: false
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_REGION
+        value: auto
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_BACKUP_BUCKET
+        sync: false

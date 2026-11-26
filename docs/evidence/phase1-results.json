@@ -1,0 +1,63 @@
+{
+  "date": "2026-11-26",
+  "baseline": {
+    "passed": 12,
+    "failed": 0
+  },
+  "new_regressions_before_fixes": {
+    "passed": 2,
+    "failed": 9
+  },
+  "python_full_suite": {
+    "passed": 39,
+    "failed": 0,
+    "skipped": 0,
+    "postgresql": "17, local Docker",
+    "warning": "Starlette TestClient httpx deprecation (1)"
+  },
+  "javascript_syntax": {
+    "files": [
+      "web/app.js",
+      "web/login.js"
+    ],
+    "passed": 2
+  },
+  "browser_e2e": {
+    "passed_groups": 7,
+    "failed": 0,
+    "uncaught_javascript_errors": 0,
+    "viewport_mobile_width": 390,
+    "synthetic_data_only": true
+  },
+  "container_smoke": {
+    "passed": 7,
+    "failed": 0,
+    "non_root_uid": 10001,
+    "real_tls_tested": false
+  },
+  "sale_fixture": {
+    "revenue": 8000,
+    "cost": 5065,
+    "profit": 2935,
+    "margin_pct": 36.69,
+    "initial_stock": 5,
+    "sold_stock": 3,
+    "cancelled_stock": 5
+  },
+  "unverified": [
+    "real hosting deployment",
+    "real S3/R2 credentials and permissions",
+    "external HTTPS",
+    "scheduled backup execution",
+    "paid OpenAI calls",
+    "real business time savings"
+  ],
+  "commands": [
+    "python -m pytest tests -q (TEST_DATABASE_URL set to isolated local PostgreSQL)",
+    "node --check web/app.js",
+    "node --check web/login.js",
+    "python scripts/browser_e2e.py",
+    "docker build -t orbit-studio:phase1 .",
+    "python scripts/container_smoke.py"
+  ]
+}

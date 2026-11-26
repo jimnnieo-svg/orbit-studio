@@ -1,3 +1,5 @@
+> 현재 프로젝트는 이미 GitHub에서 복제되어 있습니다. 저장소를 재초기화하거나 중복 복제하지 않습니다. 아래 내용은 최초 MVP 이식 당시 기록입니다. 현재 클라우드 서비스 배포·업데이트 절차는 [CLOUD_OPERATIONS.md](CLOUD_OPERATIONS.md)를 따릅니다.
+
 # Codex Cloud / GitHub 연결 안내
 
 1. GitHub에서 `jimnnieo-svg/orbit-studio` **Private** 저장소 생성 (비공개 유지).

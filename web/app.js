@@ -14,6 +14,7 @@ const state = {tab:'dashboard',health:null,template:null,products:[],dashboard:n
   cropPhotoId:0,cropRect:null};
 async function api(path, opts={}){
   const res = await fetch(path,{...opts,headers: opts.body instanceof FormData ? {} : {'Content-Type':'application/json',...(opts.headers||{})}});
+  if(res.status===401){location.assign('/login');throw Error('로그인이 만료되었습니다.');}
   if(!res.ok){let message=`HTTP ${res.status}`;try{let obj=await res.json();message=typeof obj.detail==='string'?obj.detail:JSON.stringify(obj.detail)}catch{}throw new Error(message)}
   return res.json();
 }
@@ -27,15 +28,27 @@ async function updateState(){
   if(!state.selectedProduct && products.length)state.selectedProduct=products[0].id;
   if(state.selectedProduct && !products.find(p=>p.id===state.selectedProduct))state.selectedProduct=products[0]?.id||0;
   if(!state.styleForm)state.styleForm={...template.settings};
-  $('#gpt-status').textContent=health.gpt_configured?'● GPT 연결됨':'○ GPT 미연결 · 로컬 모드';
-  $('#gpt-status').style.color=health.gpt_configured?'#429874':'#978b91';
+  $('#gpt-status').textContent=state.auth?.mode==='cloud'?'● 나의 온라인 상점':'● 나의 작업 공간';
+  $('#gpt-status').style.color='#8b6d79';
+  $('#logout-button').hidden=!state.auth?.required;
 }
 function toast(message,isError=false){
   const root=$('#toast-root');root.innerHTML=`<div class="toast ${isError?'error':''}">${h(message)}</div>`;
   setTimeout(()=>{root.innerHTML=''},4500);
 }
-const act=fn=>async e=>{try{await fn(e)}catch(ex){toast(ex.message||'처리 중 오류가 발생했어요',true)}};
-function setTab(tab){state.tab=tab;$$('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.tab===tab));$('#current-page').textContent=names[tab];render()}
+const pendingActions=new Set();
+const act=fn=>async e=>{
+ if(e?.type==='submit')e.preventDefault();
+ const button=e?.submitter||e?.target?.closest?.('[data-action]')||(e?.currentTarget?.tagName==='BUTTON'?e.currentTarget:null);
+ const key=e?.type==='submit'?e.target.id:button?.dataset.action||button?.id;
+ if(key&&pendingActions.has(key))return;
+ if(key)pendingActions.add(key);
+ const disabled=button?.disabled, text=button?.textContent;
+ if(button){button.disabled=true;button.setAttribute('aria-busy','true');}
+ try{await fn(e)}catch(ex){toast(ex.message||'처리 중 오류가 발생했어요',true)}
+ finally{if(key)pendingActions.delete(key);if(button){button.disabled=disabled;button.removeAttribute('aria-busy');}}
+};
+function setTab(tab){if(state.tab==='draft'&&state.draft&&$('#draft-body')){state.draft.title=$('#draft-title').value;state.draft.body=$('#draft-body').value;}state.tab=tab;$$('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.tab===tab));$('#current-page').textContent=names[tab];render()}
 function pageHeader(eyebrow,title,description,actions=''){
   return `<div class="page-header"><div><div class="eyebrow">${h(eyebrow)}</div><h1>${h(title)}</h1><p>${h(description)}</p></div><div class="page-actions">${actions}</div></div>`;
 }
@@ -118,7 +131,7 @@ function photoCard(p,selected=false,mode='poster'){
  ${mode==='poster'&&p.role==='item'?`<input type="checkbox" class="photo-check" data-photo-id="${p.id}" ${selected?'checked':''} aria-label="사진 ${p.id} 선택">`:''}
  <span class="photo-role ${p.role==='comparison'?'is-compare':''}">${p.role==='comparison'?'비교용':'상품용'}</span>
  <button class="photo-remove" data-action="delete-photo" data-id="${p.id}" title="사진 목록에서 제거">×</button>
- <div class="photo-meta"><span>${p.review_required?'검수 필요':'원본 투명 이미지'}</span><button class="btn btn-sm" data-action="crop-photo" data-id="${p.id}" title="원본에서 일부 자르기">자르기</button><button class="btn btn-sm" data-action="manual-mask" data-id="${p.id}" title="복구/제거 브러시로 누끼 수정">누끼 수정</button></div></div>`;
+ <div class="photo-meta"><button class="btn btn-sm" data-action="review-photo" data-id="${p.id}">전후 비교</button><span>${p.review_required?'검수 필요':'사용 가능'}</span><button class="btn btn-sm" data-action="crop-photo" data-id="${p.id}" title="원본에서 일부 자르기">자르기</button><button class="btn btn-sm" data-action="manual-mask" data-id="${p.id}" title="복구/제거 브러시로 누끼 수정">누끼 수정</button></div></div>`;
 }
 function posterPage(){
  const header=pageHeader('LISTING CONTENT','상품 이미지를 자동 제작해요','번호 · 가격 · 원본 누끼를 고정 템플릿에 합성하고 크기 비교까지 넣어요.',
@@ -139,31 +152,32 @@ function posterPage(){
  </div></section><section class="stack gap24">
  <div class="panel"><div class="panel-top"><h2>03 · 포스터 생성</h2><span class="mini-badge ${state.template.locked?'pink':'warn'}">${state.template.locked?'확정 템플릿':'시안 워터마크'}</span></div>
  <div class="stack gap12"><div class="field"><label>크기 비교 사진</label><select id="compare-photo"><option value="0">없음 · 안내만 표기</option>${comps.map(p=>`<option value="${p.id}" ${p.id===state.comparisonId?'selected':''}>비교 사진 #${p.id} · ${h(p.method)}</option>`).join('')}</select><span class="help">이클립스 통 등 기준 물체가 실제 사진에 함께 나온 이미지를 올려주세요. 임의 cm 수치는 생성하지 않습니다.</span></div>
- <div class="field"><label>사진 배치 재지정 (선택)</label><input id="poster-layout" placeholder="auto 또는 4,5" value="${h(state.posterLayout||'')}"><span class="help">기본값은 저장된 템플릿 설정을 따릅니다.</span></div>
+ <div class="field"><label>사진 배치 재지정 (선택)</label><input id="poster-layout" placeholder="auto 또는 4,5" value="${h(state.posterLayout||'')}" ${state.template.locked?'disabled':''}><span class="help">${state.template.locked?'잠긴 디자인의 배치를 사용합니다.':'기본값은 저장된 템플릿 설정을 따릅니다.'}</span></div>
  <button class="btn btn-primary" data-action="create-poster" ${!sel.length?'disabled':''}>✦ 이미지 자동 제작</button></div>
  <div class="notice pink" style="margin-top:17px"><b>중요: 원본 보존</b><br>캐릭터를 다시 그리지 않습니다. 사진 원본과 SHA-256 지문을 남기고 알파 마스크만 합성합니다. 누끼가 상품을 잘라냈는지는 반드시 확인해 주세요.</div></div>
- ${state.poster?`<div class="panel"><div class="panel-top"><h2>생성 완료 · 직접 검수</h2><span class="mini-badge ${state.poster.review_required?'warn':'pink'}">${state.poster.review_required?'누끼 검수 필요':'사진 원본 보존'}</span></div><img class="media-preview" src="${h(state.poster.url)}?v=${state.poster.id}" alt="생성한 상품 홍보 이미지"><div class="form-actions"><a class="btn" href="${h(state.poster.url)}" target="_blank" rel="noopener">큰 이미지 보기</a><a class="btn btn-primary" href="${h(state.poster.url)}" download="orbit-poster.png">이미지 저장</a></div><p class="small muted">${h(state.poster.message)}</p></div>`:''}
+ ${!state.template.locked?'<button class="btn btn-tint" data-action="go-design">디자인 확인 · 잠금하기 →</button>':''}
+ ${state.poster?`<div class="panel"><div class="panel-top"><h2>생성 완료 · 직접 검수</h2><span class="mini-badge ${state.poster.review_required?'warn':'pink'}">${state.poster.review_required?'누끼 검수 필요':'사진 원본 보존'}</span></div><img class="media-preview" src="${h(state.poster.url)}?v=${state.poster.id}" alt="생성한 상품 홍보 이미지"><div class="form-actions"><a class="btn" href="${h(state.poster.url)}" target="_blank" rel="noopener">큰 이미지 보기</a><a class="btn btn-primary" href="${h(state.poster.url)}" download="orbit-poster.png">이미지 저장</a></div><p class="small muted">${h(state.poster.message)}</p><button class="btn btn-tint" data-action="flow-tab" data-tab="draft">다음 · 판매글 작성 →</button></div>`:''}
  </section></div>`;
 }
 function draftsPage(){const head=pageHeader('AI COPYWRITER','판매글 한 번에 작성해요','판매가·재고·주의사항을 반영하여 플랫폼용 문구를 제작하고 수정해요.');
  if(!state.products.length)return head+noProducts();
  return head+`<div class="split-50"><div class="panel"><div class="stack gap24">${productSelect()}
- <div class="field"><label>판매 플랫폼</label><select id="draft-channel"><option>당근</option><option>번개장터</option><option>기타</option></select></div>
+ <div class="field"><label>판매 플랫폼</label><select id="draft-channel"><option>당근</option><option>번개장터</option><option>네이버 스마트스토어</option><option>기타</option></select></div>
  <div class="field"><label>추가 요청</label><textarea id="draft-extra" placeholder="예: 공장 제작 특성상 스크래치가 있습니다. 예민하신 분은 피해주세요."></textarea><span class="help">상품 설정의 '주의사항'도 판매글에 자동 반영됩니다.</span></div>
- <button class="btn btn-primary" data-action="create-draft">✦ 판매글 만들기</button>
+ <label class="toggle-line"><input id="draft-ai" type="checkbox" ${state.health.gpt_configured?'':'disabled'}> GPT 문체 선택 사용 (선택 · 별도 과금)</label><button class="btn btn-primary" data-action="create-draft">✦ 판매글 만들기</button>
  <div class="notice blue">GPT 키가 없더라도 <b>상품 정보를 그대로 반영하는 로컬 판매글</b>을 만들 수 있어요. GPT가 작성한 문구는 반드시 사실 확인해 주세요.</div></div></div>
  <div class="panel"><div class="panel-top"><h2>작성 결과</h2><span class="mini-badge ${state.draft?'pink':'off'}">${state.draft?h(state.draft.mode):'작성 전'}</span></div>
- ${state.draft?`<div class="stack"><div class="field"><label>판매 제목</label><input id="draft-title" class="copy-title" value="${h(state.draft.title)}"></div><div class="field"><label>상품 설명</label><textarea class="copy-editor" id="draft-body">${h(state.draft.body)}</textarea></div><div class="form-actions"><button class="btn" data-action="save-draft">수정 문구 저장</button><button class="btn btn-primary" data-action="copy-draft">전체 복사</button></div></div>`:`<div class="empty"><div class="em-icon">✎</div><b>판매글 생성 전</b>왼쪽에서 상품과 채널을 선택해 주세요.</div>`}</div></div>`;
+ ${state.draft?`<div class="stack"><div class="field"><label>판매 제목</label><input id="draft-title" class="copy-title" value="${h(state.draft.title)}"></div><div class="field"><label>상품 설명</label><textarea class="copy-editor" id="draft-body">${h(state.draft.body)}</textarea></div><div class="form-actions"><button class="btn" data-action="save-draft">수정 문구 저장</button><button class="btn btn-primary" data-action="copy-draft">전체 복사</button><button class="btn btn-tint" data-action="flow-tab" data-tab="sales">다음 · 판매 등록 →</button></div></div>`:`<div class="empty"><div class="em-icon">✎</div><b>판매글 생성 전</b>왼쪽에서 상품과 채널을 선택해 주세요.</div>`}</div></div>`;
 }
 function salesPage(){const head=pageHeader('ORDERS & FINANCE','판매할 때마다 재고와 이익을 기록해요','배송비 · 할인 · 수수료를 반영한 실판매이익을 자동 저장합니다.',
- `<a class="btn" href="/api/export/sales.csv" target="_blank">CSV 내보내기</a><a class="btn btn-tint" href="/api/export/backup.zip" target="_blank">전체 백업 ZIP</a>`);
- if(!state.products.length)return head+noProducts();
+ `<a class="btn" href="/api/export/sales.csv" target="_blank">CSV 내보내기</a>${state.auth?.mode==='cloud'?'<span class="mini-badge off">클라우드 백업: 운영 절차 참조</span>':'<a class="btn btn-tint" href="/api/export/backup.zip" target="_blank">전체 백업 ZIP</a>'}`);
+ if(!state.products.length)return head+noProducts()+`<div class="panel">${state.sales.map(s=>`<div class="list-line"><span>${h(s.product_name)} · ${won(s.profit)} · ${s.status==='complete'?'판매 완료':'취소'}</span>${s.status==='complete'?`<button class="btn btn-danger" data-action="cancel-sale" data-id="${s.id}">취소·복구</button>`:''}</div>`).join('')}</div>`;
  const p=state.products.find(x=>x.id===state.selectedProduct)||state.products[0];
  return head+`<div class="split-main"><div class="panel"><div class="panel-top"><h2>01 · 판매 등록</h2><span class="mini-badge pink">자동 재고 차감</span></div><form id="sale-form" class="stack gap12">
  ${productSelect()}<p class="small muted" style="margin:0">현재 재고: <b>${p.stock}개</b> · 기본 판매가: ${won(p.sale_price)}</p>
- <div class="form-grid"><div class="field"><label>수량</label><input type="number" min="1" step="1" id="sale-qty" value="1" required></div><div class="field"><label>채널</label><select id="sale-channel"><option>당근</option><option>번개장터</option><option>기타</option></select></div>
+ <div class="form-grid"><div class="field"><label>수량</label><input type="number" min="1" step="1" id="sale-qty" value="1" required></div><div class="field"><label>채널</label><select id="sale-channel"><option>당근</option><option>번개장터</option><option>네이버 스마트스토어</option><option>기타</option></select></div>
  <div class="field"><label>실판매 단가 (원)</label><input type="number" id="sale-unit" min="0" value="${p.sale_price}" required></div><div class="field"><label>상품 할인 총액 (원)</label><input type="number" id="sale-discount" min="0" value="0" required></div>
- <div class="field"><label>내가 실제 낸 배송비 (원)</label><input type="number" id="sale-shipactual" min="0" value="0" required></div><div class="field"><label>고객에게 받은 배송비 (원)</label><input type="number" id="sale-shipcharged" min="0" value="0" required></div></div>
+ <div class="field"><label>내가 실제 낸 배송비 (원)</label><input type="number" id="sale-shipactual" min="0" value="${p.shipping_cost_estimate}" required></div><div class="field"><label>고객에게 받은 배송비 (원)</label><input type="number" id="sale-shipcharged" min="0" value="${p.shipping_charged_estimate}" required></div></div>
  <div class="notice pink" id="sale-profit-preview">예상 이익 계산 중…</div>
  <button type="submit" class="btn btn-primary">판매 등록 · 재고 차감</button>
  </form></div><div class="panel"><div class="panel-top"><h2>원가 계산 규칙</h2><span class="mini-badge off">원 단위</span></div>
@@ -173,10 +187,23 @@ function salesPage(){const head=pageHeader('ORDERS & FINANCE','판매할 때마�
  ${state.sales.length?`<div class="table-wrap"><table class="table"><thead><tr><th>판매일</th><th>상품</th><th>채널</th><th>수량</th><th>매출</th><th>수익/마진</th><th>상태</th><th></th></tr></thead><tbody>${state.sales.map(s=>`<tr><td>${h(s.sold_at.slice(0,10))}</td><td><b>${h(s.product_name)}</b></td><td>${h(s.channel)}</td><td>${s.qty}</td><td>${won(s.revenue)}</td><td class="${s.profit>=0?'positive':'negative'}">${won(s.profit)} <span class="muted">(${s.margin_pct}%)</span></td><td>${s.status==='complete'?'<span class="mini-badge">완료</span>':'<span class="mini-badge off">취소</span>'}</td><td>${s.status==='complete'?`<button class="btn btn-danger btn-sm" data-action="cancel-sale" data-id="${s.id}">취소·복구</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">아직 판매 기록이 없어요.</div>`}
  </div>`;
 }
-function render(){const root=$('#main');const views={dashboard,design:designPage,products:productsPage,poster:posterPage,draft:draftsPage,sales:salesPage};root.innerHTML=views[state.tab]();bindPage()}
+function workflow(){
+ if(!state.selectedProduct||!['poster','draft','sales'].includes(state.tab))return '';
+ return `<nav class="workflow" aria-label="상품 작업 단계">${[['products','1','상품 정보'],['poster','2','사진 · 이미지'],['draft','3','판매글'],['sales','4','판매 · 수익']].map(([tab,n,label])=>`<button class="${state.tab===tab?'current':''}" data-action="flow-tab" data-tab="${tab}"><span>${n}</span>${label}</button>`).join('')}</nav>`;
+}
+async function selectProduct(id){
+ state.selectedProduct=id;state.poster=null;state.draft=null;state.posterLayout='';state.comparisonId=0;state.photoOrder=[];
+ if(!id){state.photos=[];return;}
+ const [photos,posters,drafts]=await Promise.all([api(`/api/products/${id}/photos`),api(`/api/products/${id}/posters`),api(`/api/products/${id}/drafts`)]);
+ if(state.selectedProduct!==id)return;
+ state.photos=photos;state.photoOrder=photos.filter(p=>p.role==='item').slice(0,9).map(p=>p.id);
+ if(posters.length){const p=posters[0];state.poster={...p,draft:!p.source_manifest.template_locked,review_required:p.source_manifest.photos.some(x=>x.review_required),message:'저장된 이미지입니다. 상품 정보를 수정했다면 다시 제작해 주세요.'};}
+ if(drafts.length)state.draft={...drafts[0],mode:drafts[0].ai_generated?'저장된 GPT 문체 초안':'저장된 판매글'};
+}
+function render(){const root=$('#main');const views={dashboard,design:designPage,products:productsPage,poster:posterPage,draft:draftsPage,sales:salesPage};root.innerHTML=workflow()+views[state.tab]();bindPage()}
 function bindPage(){
  const sel=$('#main-product');if(sel)sel.addEventListener('change',act(async()=>{
-  state.selectedProduct=Number(sel.value);state.poster=null;state.draft=null;state.posterLayout='';await fetchPhotos();render();
+  await selectProduct(Number(sel.value));render();
  }));
  if(state.tab==='design'){
   ['name','title','subtitle','layout'].forEach(k=>{const n=$(`#style-${k}`);if(n)n.addEventListener('input',()=>{state.styleForm[k]=n.value})});
@@ -191,6 +218,7 @@ function bindPage(){
     const id=Number(box.dataset.photoId);state.photoOrder=box.checked?[...state.photoOrder,id]:state.photoOrder.filter(i=>i!==id);render();
   }));
  }
+ if(state.tab==='draft'&&state.draft)$('#draft-channel').value=state.draft.channel;
  if(state.tab==='sales'){
   $('#sale-form')?.addEventListener('submit',act(registerSale));
   ['qty','unit','discount','shipactual','shipcharged'].forEach(i=>$(`#sale-${i}`)?.addEventListener('input',calcSalePreview));
@@ -209,12 +237,13 @@ function modal(title,content){$('#modal-root').innerHTML=`<div class="modal-back
 function openProductForm(id=0){
  const p=id?state.products.find(x=>x.id===id):null;
  const fields=[['name','상품 이름','text','',true],['category','분류','text','키링 / 피규어 / 문구',false],['sku','재고 코드 (선택)','text','',false],
+ ['options','옵션 (실제 판매 구성)','text','예: 블루 1종',false],['condition','상품 상태','text','예: 새 상품 / 미세 흠집',false],['measurements','실측 정보 (선택)','text','직접 측정한 값만 입력',false],['delivery_terms','배송 조건','text','예: 택배 3,000원 / 직거래 가능',false],
  ['sale_price','판매가 (원)','number','0',false],['purchase_cost','개당 매입원가 (원)','number','0',false],
  ['inbound_shipping_unit','개당 사입 배송비 (원)','number','0',false],['packaging_cost','개당 포장비 (원)','number','0',false],
  ['fee_rate','플랫폼 수수료 (%)','number','0',false],['shipping_cost_estimate','예상 실제 발송비 (원)','number','0',false],
  ['shipping_charged_estimate','예상 고객 부담 배송비 (원)','number','0',false],
  ['low_stock_threshold','재고 부족 알림 기준 (개)','number','3',false]];
- const html=`<form id="product-form"><div class="form-grid">${fields.map(([key,label,type,placeholder,required])=>`<div class="field ${key==='name'?'full':''}"><label for="prod-${key}">${label}</label><input id="prod-${key}" name="${key}" type="${type}" ${type==='number'?'step="any" min="0"':''} value="${h(p?.[key]??(key==='low_stock_threshold'?3:key==='fee_rate'?0:''))}" placeholder="${placeholder}" ${required?'required':''}></div>`).join('')}
+ const html=`<form id="product-form"><div class="form-grid">${fields.map(([key,label,type,placeholder,required])=>`<div class="field ${key==='name'?'full':''}"><label for="prod-${key}">${label}</label><input id="prod-${key}" name="${key}" type="${type}" ${type==='number'?`step="${key==='fee_rate'?'0.01':'1'}" min="0"`:''} value="${h(p?.[key]??(key==='low_stock_threshold'?3:key==='fee_rate'?0:''))}" placeholder="${placeholder}" ${required?'required':''}></div>`).join('')}
  ${!p?`<div class="field"><label>초기 보유 재고 (개)</label><input name="stock" type="number" value="0" min="0" step="1"></div>`:''}
  <div class="field full"><label>상품 주의사항 · 고지 문구</label><textarea name="notes" placeholder="예: 공장 제작 특성상 스크래치가 있습니다. 예민한 분은 구매를 피해주세요.">${h(p?.notes||'')}</textarea></div></div>
  ${p?`<div class="notice blue" style="margin-top:14px">기존 재고는 여기서 수정되지 않아요. 입고/손실 내역은 재고 조정에서 기록합니다.</div>`:''}
@@ -224,7 +253,7 @@ function openProductForm(id=0){
   e.preventDefault();const fd=new FormData(e.target);let obj=Object.fromEntries(fd.entries());
   for(const key of ['sale_price','purchase_cost','inbound_shipping_unit','packaging_cost','fee_rate','shipping_cost_estimate','shipping_charged_estimate','stock','low_stock_threshold'])if(obj[key]!==undefined)obj[key]=Number(obj[key]||0);
   const res=p?await put(`/api/products/${p.id}`,obj):await post('/api/products',obj);
-  state.selectedProduct=res.id;closeModal();await updateState();await fetchPhotos();render();toast(p?'상품을 수정했어요.':'새 상품이 등록됐어요.');
+  state.selectedProduct=res.id;closeModal();await updateState();await selectProduct(res.id);if(!p)setTab('poster');else render();toast(p?'상품을 수정했어요.':'새 상품이 등록됐어요.');
  }));
 }
 function stockModal(id){const p=state.products.find(x=>x.id===id);if(!p)return;
@@ -232,12 +261,12 @@ function stockModal(id){const p=state.products.find(x=>x.id===id);if(!p)return;
  <div class="field"><label>변경 수량</label><input name="change" type="number" step="1" placeholder="예: 10 또는 -2" required></div><div class="field"><label>변경 사유</label><input name="reason" placeholder="예: 사입 10개 입고" required maxlength="180"></div><div class="form-actions"><button class="btn" type="button" data-action="close-modal">닫기</button><button class="btn btn-primary">재고 기록</button></div></form>`);
  $('#stock-form').addEventListener('submit',act(async e=>{e.preventDefault();const fd=new FormData(e.target);await post('/api/stock/adjust',{product_id:id,change:Number(fd.get('change')),reason:fd.get('reason')});closeModal();await updateState();render();toast('재고 변동이 기록됐어요.')}));
 }
-function photoPanelModal(id){const p=state.products.find(x=>x.id===id);if(!p)return;state.selectedProduct=id;
+async function photoPanelModal(id){const p=state.products.find(x=>x.id===id);if(!p)return;await selectProduct(id);
  modal(`${p.name} · 작업 메뉴`,`<div class="stack"><div class="notice pink">재고 <b>${p.stock}개</b> · 판매가 <b>${won(p.sale_price)}</b> · 개당 예상 이익 <b>${won(p.estimated_profit)}</b></div>
  <button class="btn btn-tint" data-action="modal-go-poster">▣ 상품 사진 등록 · 누끼 · 포스터</button>
  <button class="btn btn-tint" data-action="modal-go-draft">☷ 판매글 작성</button>
  <button class="btn btn-tint" data-action="modal-go-sales">↗ 판매 기록</button>
- <button class="btn" data-action="modal-stock" data-id="${id}">＋ 입고·손실 조정</button></div>`)
+ <button class="btn" data-action="modal-stock" data-id="${id}">＋ 입고·손실 조정</button><button class="btn btn-danger" data-action="archive-product" data-id="${id}">상품 보관 처리</button></div>`)
 }
 async function uploadPhotos(e){e.preventDefault();const files=$('#upload-files')?.files||[], role=$('#upload-role').value,method=$('#upload-method').value;
  if(!files.length)throw Error('사진을 선택해 주세요.');if(!state.selectedProduct)throw Error('상품을 선택해 주세요.');
@@ -339,16 +368,21 @@ async function registerSale(e){e.preventDefault();const req={product_id:state.se
  const result=await post('/api/sales',req);await updateState();render();toast(`판매 저장! 이익 ${won(result.profit)} · 남은 재고 ${result.remaining_stock}개`);
 }
 async function createDraft(){const channel=$('#draft-channel')?.value||'당근',extra_notes=$('#draft-extra')?.value||'';
- const res=await post(`/api/products/${state.selectedProduct}/draft`,{channel,extra_notes});state.draft=res;render();toast('판매글 초안이 준비됐어요. 실제 상품 정보를 검수해 주세요.');
+ const use_ai=!!$('#draft-ai')?.checked;
+ if(use_ai&&!confirm('GPT 문체 선택을 요청하면 API 비용이 발생합니다. 진행할까요?'))return;
+ const res=await post(`/api/products/${state.selectedProduct}/draft`,{channel,extra_notes,use_ai});state.draft=res;render();toast('판매글 초안이 준비됐어요. 실제 상품 정보를 검수해 주세요.');
 }
 async function saveDraft(){const body={channel:state.draft.channel,title:$('#draft-title').value,body:$('#draft-body').value};
  await post(`/api/products/${state.selectedProduct}/drafts`,body);state.draft={...state.draft,...body};toast('수정한 판매글을 저장했어요.');}
 async function copyDraft(){const text=$('#draft-title').value+'\n\n'+$('#draft-body').value;await navigator.clipboard.writeText(text);toast('판매글을 복사했어요.');}
 async function handleButton(e){const b=e.target.closest('[data-action]');if(!b)return;
  const action=b.dataset.action,id=Number(b.dataset.id||0);switch(action){
+ case'flow-tab':setTab(b.dataset.tab);break;
+ case'logout':await post('/api/auth/logout',{});location.assign('/login');break;
  case'go-design':setTab('design');break;case'go-sales':setTab('sales');break;
+ case'archive-product':if(confirm('상품을 보관 처리할까요? 판매 기록과 사진은 유지됩니다.')){await api(`/api/products/${id}`,{method:'DELETE'});closeModal();await updateState();await selectProduct(state.selectedProduct);render();}break;
  case'new-product':openProductForm();break;case'edit-product':openProductForm(id);break;
- case'open-product':photoPanelModal(id);break;case'modal-stock':closeModal();stockModal(id);break;
+ case'open-product':await photoPanelModal(id);break;case'modal-stock':closeModal();stockModal(id);break;
  case'modal-go-poster':closeModal();await fetchPhotos();setTab('poster');break;
  case'modal-go-draft':closeModal();setTab('draft');break;
  case'modal-go-sales':closeModal();setTab('sales');break;
@@ -396,6 +430,11 @@ async function handleButton(e){const b=e.target.closest('[data-action]');if(!b)r
   if(!confirm('등록 사진을 상품 목록에서 제거할까요? 원본 보관 파일은 삭제하지 않습니다.'))return;
   await api(`/api/photos/${id}`,{method:'DELETE'});await fetchPhotos();render();toast('사진을 목록에서 제거했어요.');break;
  }
+ case'review-photo':{
+ const p=state.photos.find(x=>x.id===id);if(!p)return;
+ modal('원본 · 누끼 비교',`<div class="compare-grid"><figure><figcaption>보관 원본</figcaption><img src="${h(p.original_url)}" alt="보관 원본"></figure><figure><figcaption>누끼 결과</figcaption><img src="${h(p.cutout_url||p.original_url)}" alt="누끼 결과"></figure></div><p class="muted">상품의 가장자리와 투명 부품을 확인하세요.</p><div class="form-actions"><button class="btn" data-action="manual-mask" data-id="${id}">누끼 보정</button><button class="btn btn-primary" data-action="approve-photo" data-id="${id}">확인 완료</button></div>`);break;
+ }
+ case'approve-photo':await post(`/api/photos/${id}/review`,{});closeModal();await fetchPhotos();render();toast('사진 검수를 완료했어요.');break;
  case'crop-photo':cropModal(id);break;
  case'manual-mask':manualMaskModal(id);break;
  case'crop-submit':{
@@ -418,4 +457,4 @@ async function handleButton(e){const b=e.target.closest('[data-action]');if(!b)r
  }}
 document.addEventListener('click',act(handleButton));
 $$('.nav-item').forEach(btn=>btn.addEventListener('click',()=>setTab(btn.dataset.tab)));
-(async()=>{try{await updateState();await fetchPhotos();render();}catch(e){$('#main').innerHTML=`<div class="notice"><b>서버 연결이 필요해요.</b> ${h(e.message)}</div>`}})();
+(async()=>{try{state.auth=await api('/api/auth/session');if(state.auth.required&&!state.auth.authenticated){location.assign('/login');return;}await updateState();await selectProduct(state.selectedProduct);render();}catch(e){$('#main').innerHTML=`<div class="notice"><b>서버 연결이 필요해요.</b> ${h(e.message)}</div>`}})();

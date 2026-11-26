@@ -1,4 +1,24 @@
-# ORBIT STUDIO — 개인용 AI 소품샵 콘텐츠·재고 자동화 (MVP)
+# ORBIT STUDIO — 상품 콘텐츠·재고·수익 운영 도구
+
+**현재: Phase 1 안정화 + 클라우드 전환 코드 구현. 실제 클라우드 배포는 승인 대기입니다.**
+
+- 로컬: `run.bat` 또는 가상환경에서 `python launch.py`. 기존 SQLite·원본 사진 경로를 유지합니다.
+- 클라우드: FastAPI Docker + PostgreSQL + 비공개 S3 호환 저장소 + 관리자 로그인. [운영·비용·이전·복구 안내](docs/CLOUD_OPERATIONS.md).
+- 검증: Python 39건(실제 로컬 PostgreSQL 포함), 브라우저 E2E 7개 그룹. [포트폴리오 증빙](docs/PORTFOLIO_CASE_STUDY.md).
+- 상품 등록 → 사진 검수·보정 → 디자인 잠금 → 이미지 → 당근/번개장터/네이버 스마트스토어 판매글 → 판매·재고·수익.
+- GPT는 선택형이며 체크·확인 후에만 유료 요청합니다. 판매글 사실·숫자는 DB로 조립하고 GPT는 문체만 선택합니다.
+
+```powershell
+Set-Location 'C:\Users\USER\Documents\orbit-studio'
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
+.\.venv\Scripts\python.exe launch.py
+```
+
+개발 검증은 `pip install -r requirements-dev.txt` 후 `python -m pytest tests -q`, `node --check web/app.js`, `node --check web/login.js`, `python scripts/browser_e2e.py`로 실행합니다. Windows E2E는 설치된 Chrome을 사용하고 Linux는 `python -m playwright install chromium`이 필요합니다. `TEST_DATABASE_URL`이 없으면 실제 PostgreSQL 통합 테스트 3건은 skip합니다. 모든 테스트는 별도 테스트 DB/폴더를 사용하며 실제 사용자 자료를 쓰지 않습니다.
+
+아래는 기존 MVP 사용 안내이며, 클라우드의 저장 위치·인증·백업은 위 운영 문서가 우선합니다.
+
 
 > 상품 사진을 다시 그리지 않고, 처음 한 번 디자인을 확정해 반복 사용하며, 판매글·재고·이익까지 한곳에서 관리하는 **로컬 웹 프로그램**입니다.
 
@@ -13,7 +33,7 @@
 
 ```powershell
 py -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m pip install -r requirements-lock.txt
 .venv\Scripts\python launch.py
 ```
 
@@ -23,7 +43,7 @@ macOS / Linux에서는 터미널에서 `./run.sh`를 실행하세요. 사용 중
 
 1. `.env.example` 파일을 복사해 같은 폴더에 `.env` 파일을 만듭니다.
 2. `OPENAI_API_KEY=` 뒤에 **개인 API 키**를 입력하고 저장한 다음 앱을 다시 실행합니다.
-3. 연결되면 **디자인 상담실**에서 GPT와 색상·배치·상점 콘셉트를 상담하고, 원할 경우 **장식 배경을 GPT 이미지 API로 한 번 생성**할 수 있습니다. **판매글 작성**에서는 AI 초안을 받습니다. 상품 사진은 GPT가 다시 그리지 않습니다.
+3. 키를 설정하고 요청 버튼을 누르면 **디자인 상담실**에서 GPT와 색상·배치·상점 콘셉트를 상담하고, 원할 경우 **장식 배경을 GPT 이미지 API로 한 번 생성**할 수 있습니다. **판매글 작성**에서는 선택적으로 GPT 문체를 적용합니다. 상품 사진은 GPT가 다시 그리지 않습니다.
 
 API 키 없이도 상품 등록·재고·판매 기록·마진 계산·포스터 제작·로컬 판매글 초안은 작동합니다. 이 프로그램은 사용자의 ChatGPT 구독에 자동 연결되지 않으며, **OpenAI API 사용료는 별도**입니다. `.env`는 공유/저장소 업로드 금지입니다.
 

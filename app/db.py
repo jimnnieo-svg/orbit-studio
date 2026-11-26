@@ -38,10 +38,17 @@ def now():
 
 @contextmanager
 def connect():
-    con = sqlite3.connect(db_path(), timeout=20, isolation_level=None)
-    con.row_factory = sqlite3.Row
-    con.execute('PRAGMA foreign_keys=ON')
-    con.execute('PRAGMA busy_timeout=20000')
+    url = os.getenv('DATABASE_URL', '')
+    if url:
+        if not url.startswith(('postgres://', 'postgresql://')):
+            raise ValueError('DATABASE_URL must be a PostgreSQL connection URL')
+        from .postgres import PostgresConnection
+        con = PostgresConnection(url)
+    else:
+        con = sqlite3.connect(db_path(), timeout=20, isolation_level=None)
+        con.row_factory = sqlite3.Row
+        con.execute('PRAGMA foreign_keys=ON')
+        con.execute('PRAGMA busy_timeout=20000')
     try:
         yield con
     finally:
@@ -125,6 +132,24 @@ def init_db():
           created_at TEXT NOT NULL
         );
         ''')
+        # Additive, idempotent migration: never drop or rewrite existing product data.
+        if os.getenv('DATABASE_URL'):
+            columns = {r['column_name'] for r in con.execute(
+                "SELECT column_name FROM information_schema.columns WHERE table_name='products' AND table_schema=current_schema()")}
+        else:
+            columns = {r['name'] for r in con.execute('PRAGMA table_info(products)')}
+        for name in ('options', 'condition', 'measurements', 'delivery_terms'):
+            if name not in columns:
+                con.execute(f"ALTER TABLE products ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
+        con.executescript("""
+        CREATE TABLE IF NOT EXISTS auth_sessions (
+          id TEXT PRIMARY KEY, credential_version TEXT NOT NULL, expires_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS auth_guard (
+          id INTEGER PRIMARY KEY, failures INTEGER NOT NULL DEFAULT 0, locked_until TEXT NOT NULL DEFAULT ''
+        );
+        """)
+        con.execute("INSERT OR IGNORE INTO auth_guard(id,failures,locked_until) VALUES(1,0,'')")
         con.execute('INSERT OR IGNORE INTO template(id, settings, locked, version, updated_at) VALUES(1, ?, 0, 1, ?)', (json.dumps(DEFAULT_TEMPLATE, ensure_ascii=False), now()))
 
 
@@ -133,5 +158,5 @@ def get_template():
         row = dict(con.execute('SELECT * FROM template WHERE id=1').fetchone())
     row['settings'] = json.loads(row['settings'])
     row['locked'] = bool(row['locked'])
-    row['background_url']='/media/'+row['settings']['background_path'] if row['settings'].get('background_path') else None
+    row['background_url']='/media/'+row['settings']['background_path'].replace('\\','/') if row['settings'].get('background_path') else None
     return row

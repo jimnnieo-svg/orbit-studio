@@ -10,6 +10,7 @@ import uuid
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageFilter
 from .db import path_for, ROOT
+from . import storage
 
 ALLOWED = {'pink', 'cream', 'lavender', 'sky', 'mint'}
 THEMES = {
@@ -59,9 +60,12 @@ def save_original(data: bytes, filename: str):
     suffix = {'JPEG':'.jpg','PNG':'.png','WEBP':'.webp'}[fmt]
     digest = hashlib.sha256(data).hexdigest()
     path = path_for('originals') / f'{digest}{suffix}'
+    if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest()!=digest:
+        raise ValueError('보관된 원본의 해시가 일치하지 않습니다.')
     if not path.exists():
         path.write_bytes(data)
-    return str(path.relative_to(path_for('originals').parent)), digest
+    storage.publish(path)
+    return path.relative_to(path_for('originals').parent).as_posix(), digest
 
 
 def extract_subject(original: Image.Image, method='auto'):
@@ -142,7 +146,8 @@ def make_cutout(original_path, method='auto'):
     im, mode, review = photo_from_path(original_path,method)
     output = path_for('cutouts') / f'{uuid.uuid4().hex}.png'
     im.save(output)
-    return str(output.relative_to(path_for('cutouts').parent)), mode, review
+    storage.publish(output)
+    return output.relative_to(path_for('cutouts').parent).as_posix(), mode, review
 
 
 def crop_photo(original_path, x, y, w, h, method='auto'):
@@ -196,13 +201,15 @@ def render_poster(*, settings, product, photo_items, comparison_photo=None,
     custom_background=settings.get('background_path')
     if custom_background:
         try:
-            source=path_for('originals').parent / custom_background
+            source=storage.local_file(custom_background)
             # Store paths only as server-generated media references; never accept arbitrary disk paths.
             if source.resolve().is_relative_to(path_for('originals').resolve()) and source.is_file():
                 back = ImageOps.fit(open_image(source),(W,H),method=Image.Resampling.LANCZOS)
                 img.alpha_composite(back)
-        except (OSError,ValueError):
-            pass
+            else:
+                raise ValueError('배경 파일을 찾을 수 없습니다.')
+        except (OSError,ValueError) as exc:
+            raise ValueError('저장된 디자인 배경을 읽을 수 없습니다. 원본 또는 백업을 확인해 주세요.') from exc
     d=ImageDraw.Draw(img)
     if not custom_background:
         for col in range(0,W,44):
@@ -215,6 +222,7 @@ def render_poster(*, settings, product, photo_items, comparison_photo=None,
     title=title if len(title)<=23 else title[:22]+'…'
     ftitle=font(72 if len(title)<=16 else 57)
     centered(d, 720,49,title,ftitle,ink)
+    centered(d,720,155,settings.get('subtitle','')[:45],font(26),ink)
     if settings.get('decorations',True):
         for x,y,r in [(74,72,18),(1335,82,18),(88,280,15),(1338,1220,20),(1160,250,12)]:
             draw_heart(d,x,y,r,hot+(230,))
@@ -248,7 +256,7 @@ def render_poster(*, settings, product, photo_items, comparison_photo=None,
             d.ellipse((int(label_x-27),int(label_y-27),int(label_x+27),int(label_y+27)),fill=hot)
             centered(d,label_x,label_y-23,str(i+1),font(34),(255,255,255))
             p=photo_items[i]
-            source=path_for('originals').parent / (p.get('cutout_path') or p['original_path'])
+            source=storage.local_file(p.get('cutout_path') or p['original_path'])
             photo=open_image(source)
             paste_fit(img,photo,(x+14,y+66,w-28,h-80))
             i+=1
@@ -257,21 +265,23 @@ def render_poster(*, settings, product, photo_items, comparison_photo=None,
     centered(d,1224,275,'1개',font(49),ink)
     centered(d,1224,355,f"{product['sale_price']:,}원",font(68),hot)
     d.rounded_rectangle((1040,580,1408,1315),radius=46,fill=(255,255,255,246),outline=border,width=6)
-    centered(d,1224,608,'♡ 크기 비교 ♡',font(43),ink)
+    centered(d,1224,608,'크기 비교' if comparison_photo else '상품 안내',font(43),ink)
     if comparison_photo:
-        source=path_for('originals').parent / (comparison_photo.get('cutout_path') or comparison_photo['original_path'])
+        source=storage.local_file(comparison_photo.get('cutout_path') or comparison_photo['original_path'])
         compare_im=open_image(source)
         paste_fit(img,compare_im,(1060,687,324,440))
         d=ImageDraw.Draw(img)
         centered(d,1224,1180,'실물 비교 사진',font(29),ink)
     else:
         # No invented size metrics; explicitly instruct to upload real reference photo.
-        centered(d,1224,803,'크기 비교 사진을',font(30),ink)
-        centered(d,1224,846,'등록해 주세요',font(30),ink)
+        import textwrap
+        details=product.get('measurements') or '옵션과 상품 상태는 판매글을 확인해 주세요.'
+        for line_no,line in enumerate(textwrap.wrap(details,width=13)[:8]):
+            centered(d,1224,760+line_no*43,line,font(28),ink)
     if settings.get('decorations',True):
         draw_heart(d,1224,1230,16,hot)
     d.rounded_rectangle((65,1334,1374,1396),radius=27,fill=(255,255,255,238),outline=border,width=4)
-    note='원본 상품 이미지 유지 · 수정 전 미리보기 확인'
+    note='구매 전 상품 정보와 사진을 확인해 주세요.'
     if source_note: note=source_note[:80]
     centered(d,720,1348,note,font(25),ink)
     if draft:
@@ -280,4 +290,5 @@ def render_poster(*, settings, product, photo_items, comparison_photo=None,
         centered(d,710,718,'미확정 템플릿 · 시안',font(48),hot)
     out=path_for('renders')/(filename or f'{uuid.uuid4().hex}.png')
     img.convert('RGB').save(out,format='PNG',optimize=True)
+    storage.publish(out)
     return out

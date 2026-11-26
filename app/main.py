@@ -12,30 +12,35 @@ import sqlite3
 import uuid
 import zipfile
 from datetime import date, datetime
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from .db import ROOT, DEFAULT_TEMPLATE, connect, data_root, db_path, get_template, init_db, now, path_for, rows
 from .calc import estimated_unit, sale_financials
 from .images import THEMES, crop_photo, make_cutout, open_image, render_poster, save_original
 
-# Load only local config variables, never store API keys in the database.
-_env_file = ROOT / '.env'
-if _env_file.exists():
-    for _line in _env_file.read_text(encoding='utf-8-sig').splitlines():
-        _line = _line.strip()
-        if not _line or _line.startswith('#') or '=' not in _line: continue
-        _k, _v = _line.split('=', 1)
-        if _k in ('OPENAI_API_KEY', 'OPENAI_MODEL', 'OPENAI_IMAGE_MODEL', 'ORBIT_DATA_DIR'):
-            os.environ.setdefault(_k, _v.strip().strip('\"').strip("'"))
+from .config import load_env
+load_env()
 
-init_db()
-app = FastAPI(title='ORBIT STUDIO', description='Original-preserving listing, stock, sales and profit automation', version='0.1.0')
+from . import storage
+from .auth import AccessControl, router as auth_router, validate_config, cloud
+
+@asynccontextmanager
+async def lifespan(app):
+    validate_config()
+    init_db()
+    yield
+
+app = FastAPI(lifespan=lifespan, title='ORBIT STUDIO', description='Original-preserving listing, stock, sales and profit automation', version='0.2.0')
+app.add_middleware(AccessControl)
+app.include_router(auth_router)
 app.mount('/static', StaticFiles(directory=str(ROOT/'web')), name='static')
 
 class ProductIn(BaseModel):
@@ -52,6 +57,10 @@ class ProductIn(BaseModel):
     stock: int = Field(default=0,ge=0,le=10_000_000)
     low_stock_threshold: int = Field(default=3,ge=0,le=100_000)
     notes: str = Field(default='',max_length=2400)
+    options: str = Field(default='',max_length=1000)
+    condition: str = Field(default='',max_length=1000)
+    measurements: str = Field(default='',max_length=500)
+    delivery_terms: str = Field(default='',max_length=1000)
 
 class ProductEdit(BaseModel):
     name: str = Field(min_length=1,max_length=140)
@@ -66,6 +75,10 @@ class ProductEdit(BaseModel):
     shipping_charged_estimate: int = Field(default=0,ge=0,le=100_000_000)
     low_stock_threshold: int = Field(default=3,ge=0,le=100_000)
     notes: str = Field(default='',max_length=2400)
+    options: str = Field(default='',max_length=1000)
+    condition: str = Field(default='',max_length=1000)
+    measurements: str = Field(default='',max_length=500)
+    delivery_terms: str = Field(default='',max_length=1000)
 
 class TemplateChange(BaseModel):
     name: str = Field(min_length=1,max_length=120)
@@ -83,7 +96,8 @@ class DesignChat(BaseModel):
     history: list[dict] = Field(default_factory=list,max_length=15)
 
 class DraftRequest(BaseModel):
-    channel: Literal['당근','번개장터','기타'] = '당근'
+    use_ai: bool = False
+    channel: Literal['당근','번개장터','네이버 스마트스토어','기타'] = '당근'
     extra_notes: str = Field(default='',max_length=1000)
 
 class DraftEdit(BaseModel):
@@ -142,12 +156,29 @@ def mediaurl(relative):
     return '/media/'+str(relative).replace('\\','/') if relative else None
 
 
+def verified_source(photo):
+    try:
+        return storage.verify_original(photo)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
 def photo_view(row):
     p=dict(row)
     p['original_url'] = mediaurl(p['original_path'])
     p['cutout_url'] = mediaurl(p.get('cutout_path'))
     p['review_required']=bool(p['review_required'])
     return p
+
+@app.get('/healthz')
+def healthz():
+    with connect() as con:
+        con.execute('SELECT 1').fetchone()
+    return {'ok': True}
+
+@app.get('/login')
+def login_page():
+    return FileResponse(ROOT/'web'/'login.html')
 
 @app.get('/')
 def home():
@@ -157,6 +188,8 @@ def home():
 def media(bucket: str, filename: str):
     if bucket not in ('originals','cutouts','renders') or not re.fullmatch(r'[\w.\-]+',filename):
         raise HTTPException(404,'파일이 없습니다.')
+    if storage.enabled():
+        return FileResponse(storage.local_file(f'{bucket}/{filename}'))
     path = data_root() / bucket / filename
     if not path.is_file(): raise HTTPException(404,'파일이 없습니다.')
     return FileResponse(path)
@@ -168,9 +201,9 @@ def health():
         background='rembg + GrabCut'
     except ImportError:
         background='GrabCut (rembg 미설치)'
-    return {'ok':True,'app_version':'0.1.0','gpt_configured':bool(os.getenv('OPENAI_API_KEY')),
+    return {'ok':True,'app_version':'0.2.0','gpt_configured':bool(os.getenv('OPENAI_API_KEY')),
             'model':os.getenv('OPENAI_MODEL','gpt-5.4-mini'), 'cutout_engine':background,
-            'privacy':'사용자 PC에 저장, 외부 서버 업로드 없음 (GPT 상담을 호출한 경우 텍스트는 OpenAI API로 전송)'}
+            'privacy':'비공개 클라우드 저장소 사용' if cloud() else '사용자 PC에 저장 (선택한 GPT 요청만 외부 전송)'}
 
 @app.get('/api/template')
 def template(): return get_template()
@@ -384,10 +417,10 @@ async def upload_photo(product_id: int = Form(...), role: str = Form('item'), me
     if role not in ('item','comparison'): raise HTTPException(400,'잘못된 사진 역할이에요.')
     if method not in ('none','auto','grabcut','rembg'): raise HTTPException(400,'잘못된 누끼 방식이에요.')
     with connect() as con: needed_product(con,product_id)
-    data=await file.read()
+    data=await file.read(15 * 1024 * 1024 + 1)
     try:
         orig,digest=save_original(data,file.filename or '')
-        cut,used,review=make_cutout(data_root()/orig,method)
+        cut,used,review=await run_in_threadpool(make_cutout,data_root()/orig,method)
     except (ValueError, OSError) as e:
         raise HTTPException(400,str(e))
     with connect() as con:
@@ -408,7 +441,7 @@ def get_photos(product_id: int):
 def crop_uploaded_photo(photo_id:int, req:CropRequest):
     with connect() as con: photo=needed_photo(con,photo_id)
     try:
-        orig, sha, cut, method, review=crop_photo(data_root()/photo['original_path'],req.x,req.y,req.width,req.height,req.method)
+        orig, sha, cut, method, review=crop_photo(verified_source(photo),req.x,req.y,req.width,req.height,req.method)
     except ValueError as e: raise HTTPException(400,str(e))
     with connect() as con:
         sort_order=con.execute('SELECT COALESCE(MAX(sort_order),0)+1 FROM photos WHERE product_id=?',(photo['product_id'],)).fetchone()[0]
@@ -419,7 +452,7 @@ def crop_uploaded_photo(photo_id:int, req:CropRequest):
 @app.post('/api/photos/{photo_id}/reprocess')
 def reprocess_photo(photo_id: int, method:Literal['none','auto','grabcut','rembg']='auto'):
     with connect() as con: p=needed_photo(con,photo_id)
-    try: cut, used, review=make_cutout(data_root()/p['original_path'],method)
+    try: cut, used, review=make_cutout(verified_source(p),method)
     except ValueError as e: raise HTTPException(400,str(e))
     with connect() as con:
         con.execute('UPDATE photos SET cutout_path=?, method=?,review_required=? WHERE id=?',(cut,used,int(review),photo_id))
@@ -431,12 +464,13 @@ async def save_manual_mask(photo_id:int, file: UploadFile=File(...)):
     """Accept only manually edited alpha; reconstruct RGB from unchanged original file."""
     from PIL import Image, ImageChops
     with connect() as con: photo=needed_photo(con,photo_id)
+    source_path=verified_source(photo)
     raw=await file.read()
     if len(raw)>40_000_000: raise HTTPException(413,'마스크 파일이 너무 커요.')
     try:
         with Image.open(io.BytesIO(raw)) as src:
             mask=src.convert('RGBA').getchannel('A').copy()
-        original=open_image(data_root()/photo['original_path'])
+        original=open_image(source_path)
     except Exception as exc:
         raise HTTPException(400,'손상된 이미지 마스크입니다.') from exc
     if mask.size!=original.size:
@@ -444,14 +478,25 @@ async def save_manual_mask(photo_id:int, file: UploadFile=File(...)):
     if not mask.getbbox():
         raise HTTPException(400,'상품이 모두 투명하게 제거되어 저장하지 않았어요.')
     original_alpha=original.getchannel('A')
-    combined=ImageChops.multiply(mask,original_alpha)
+    combined=ImageChops.darker(mask,original_alpha)
+    if not combined.getbbox():
+        raise HTTPException(400,'상품이 모두 투명하여 저장하지 않았어요.')
     original.putalpha(combined)
     path=path_for('cutouts') / f'{uuid.uuid4().hex}.png'
     original.save(path)
+    storage.publish(path)
     with connect() as con:
         con.execute('UPDATE photos SET cutout_path=?, method=?,review_required=0 WHERE id=?',
           (str(path.relative_to(data_root())),'manual-alpha',photo_id))
         return photo_view(dict(con.execute('SELECT * FROM photos WHERE id=?',(photo_id,)).fetchone()))
+
+@app.post('/api/photos/{photo_id}/review')
+def review_photo(photo_id: int):
+    with connect() as con:
+        photo=needed_photo(con, photo_id)
+        verified_source(photo)
+        con.execute('UPDATE photos SET review_required=0 WHERE id=?', (photo_id,))
+        return photo_view(dict(con.execute('SELECT * FROM photos WHERE id=?', (photo_id,)).fetchone()))
 
 @app.delete('/api/photos/{photo_id}')
 def delete_photo(photo_id: int):
@@ -470,15 +515,20 @@ def generate_poster(req:PosterRequest):
         if any(x['product_id']!=req.product_id or x['role']!='item' for x in photos):
             raise HTTPException(400,'다른 상품 또는 비교용 사진이 섞여 있어요.')
         comparison=needed_photo(con,req.comparison_photo_id) if req.comparison_photo_id else None
-        if comparison and comparison['product_id']!=req.product_id:
+        if comparison and (comparison['product_id']!=req.product_id or comparison['role']!='comparison'):
             raise HTTPException(400,'비교 사진이 다른 상품에 속해 있어요.')
+    for photo in photos + ([comparison] if comparison else []):
+        verified_source(photo)
     templ=get_template()
     settings=templ['settings'].copy()
+    if templ['locked'] and req.layout_override and req.layout_override.strip()!=settings.get('layout','auto'):
+        raise HTTPException(409,'잠긴 디자인의 배치는 변경할 수 없습니다. 디자인 설정에서 잠금을 해제해 주세요.')
     if req.layout_override:
         settings['layout']=req.layout_override.strip()[:60]
     manifest={'photos':[{'sha256':x['original_sha256'],'method':x['method'],'review_required':bool(x['review_required'])} for x in photos],
               'comparison_sha256': comparison['original_sha256'] if comparison else None,
-              'template_version':templ['version'],'template_locked':templ['locked']}
+              'template_version':templ['version'],'template_locked':templ['locked'],
+              'settings':settings, 'product':{k:p.get(k,'') for k in ('name','sale_price','options','condition','measurements','delivery_terms','notes')}}
     try:
         image=render_poster(settings=settings,product=p,photo_items=photos,comparison_photo=comparison,
              draft=not templ['locked'],source_note=(p['notes'][:65] if p['notes'] else None))
@@ -487,7 +537,7 @@ def generate_poster(req:PosterRequest):
         cur=con.execute('INSERT INTO posters(product_id,path,template_version,source_manifest,created_at) VALUES(?,?,?,?,?)',
           (req.product_id,'renders/'+image.name,templ['version'],json.dumps(manifest,ensure_ascii=False),now()))
     return {'id':cur.lastrowid,'url':mediaurl('renders/'+image.name),'manifest':manifest,
-            'review_required':any(x['review_required'] for x in photos) or (comparison and bool(comparison['review_required'])),
+            'review_required':any(x['review_required'] for x in photos) or bool(comparison and comparison['review_required']),
             'draft':not templ['locked'],
             'message':'원본 RGB를 재생성하지 않고 합성했어요. 자동 누끼 경계는 반드시 검수해 주세요.'}
 
@@ -507,12 +557,16 @@ def local_copy(p,channel,extra):
            f"판매가: 개당 {p['sale_price']:,}원",f"현재 재고: {p['stock']}개",'']
     if p['category']:
         lines.append(f"상품 종류: {p['category']}")
+    for key,label in [('options','옵션'),('condition','상품 상태'),('measurements','실측 정보'),('delivery_terms','배송 조건')]:
+        if p.get(key): lines.append(f"{label}: {p[key]}")
     if p['notes']:
         lines.extend(['구매 전 확인 사항:',p['notes'],''])
     if extra:
         lines.append('추가 안내: '+extra)
     lines.extend(['원하시는 디자인과 수량은 채팅으로 문의해 주세요.',
                   '상품의 실제 디자인과 상태는 첨부 사진을 확인해 주세요.'])
+    if channel=='네이버 스마트스토어':
+        lines.append('옵션과 상품 정보를 확인한 뒤 주문해 주세요.')
     if channel=='번개장터':
         lines=[line.replace('♡','').replace('🎀','') for line in lines]
     return title,'\n'.join(lines)
@@ -522,32 +576,28 @@ def write_draft(product_id:int,body:DraftRequest):
     with connect() as con: p=needed_product(con,product_id)
     text_title, text_body = local_copy(p,body.channel,body.extra_notes)
     ai_used=False
-    if os.getenv('OPENAI_API_KEY'):
+    if body.use_ai and os.getenv('OPENAI_API_KEY'):
+        # AI selects a writing tone only. Product claims and numbers are always
+        # assembled from stored facts, never from untrusted model-generated prose.
         try:
             from openai import OpenAI
-            instructions=('한국의 소규모 굿즈 판매자가 바로 복사할 수 있는 상품 판매글을 한국어로 작성. '
-              '반드시 JSON {"title":"...","body":"..."} 만 반환. '
-              '공식 라이선스/정품/미개봉 여부, 크기, 택배 가능 여부 등 제공되지 않은 사실을 지어내지 마세요. '
-              '하자·스크래치가 적혀 있다면 반드시 원문 취지를 유지해 포함. '
-              '재고, 가격 수치는 입력 정보만 사용. 판매채널이 번개장터이면 이모지는 사용하지 마세요.')
-            prompt=json.dumps({'channel':body.channel,'product':p,'extra_notes':body.extra_notes},ensure_ascii=False)
             res=OpenAI(api_key=os.getenv('OPENAI_API_KEY')).responses.create(
-               model=os.getenv('OPENAI_MODEL','gpt-5.4-mini'),instructions=instructions,input=prompt)
-            raw=res.output_text.strip().removeprefix('```json').removeprefix('```').removesuffix('```').strip()
-            obj=json.loads(raw)
-            text_title=str(obj['title'])[:140]; text_body=str(obj['body'])[:8000]
-            if str(p['sale_price']) not in text_body.replace(',',''):
-                raise ValueError('가격 숫자가 누락돼 로컬 안전 문안을 사용합니다.')
-            if p['notes'] and '스크래치' in p['notes'] and '스크래치' not in text_body:
-                raise ValueError('스크래치 안내 누락으로 로컬 안전 문안을 사용합니다.')
+                model=os.getenv('OPENAI_MODEL','gpt-5.4-mini'),
+                instructions='판매 채널과 요청에 맞는 문체를 골라 JSON {"tone":"friendly|concise|formal"}만 반환하세요. 상품 사실은 생성하지 마세요.',
+                input=json.dumps({'channel':body.channel,'request':body.extra_notes},ensure_ascii=False))
+            obj=json.loads(res.output_text.strip().removeprefix('```json').removesuffix('```').strip())
+            intros={'friendly':'안녕하세요. 상품 정보를 안내드려요.',
+                    'concise':'상품 안내', 'formal':'구매 전 상품 정보를 확인해 주세요.'}
+            intro=intros[obj['tone']]
+            text_body=intro+'\n\n'+text_body
             ai_used=True
         except Exception:
-            pass  # Clear local fallback; never claim GPT generated it.
+            pass  # Keep the complete local copy on invalid output or network failure.
     with connect() as con:
         cur=con.execute('INSERT INTO drafts(product_id,channel,title,body,ai_generated,created_at) VALUES(?,?,?,?,?,?)',
          (product_id,body.channel,text_title,text_body,int(ai_used),now()))
     return {'id':cur.lastrowid,'title':text_title,'body':text_body,'channel':body.channel,
-            'mode':'GPT' if ai_used else '로컬 템플릿 (GPT 미연결 또는 요청 실패)'}
+            'mode':'GPT 문체 선택 · DB 정보 사용' if ai_used else '로컬 템플릿'}
 
 @app.post('/api/products/{product_id}/drafts')
 def save_draft(product_id:int, body:DraftEdit):
@@ -623,7 +673,7 @@ def dashboard():
         totals=dict(con.execute('''SELECT COUNT(*) transactions,COALESCE(SUM(qty),0) units_sold,
         COALESCE(SUM(revenue),0) revenue,COALESCE(SUM(profit),0) profit,COALESCE(SUM(cost),0) cost
         FROM sales WHERE status='complete' ''').fetchone())
-        by_day=rows(con.execute("SELECT SUBSTR(sold_at,1,10) day,SUM(revenue) revenue,SUM(profit) profit FROM sales WHERE status='complete' GROUP BY SUBSTR(sold_at,1,10) ORDER BY day DESC LIMIT 14"))
+        by_day=rows(con.execute("SELECT SUBSTR(sold_at,1,10) AS day,SUM(revenue) revenue,SUM(profit) profit FROM sales WHERE status='complete' GROUP BY SUBSTR(sold_at,1,10) ORDER BY day DESC LIMIT 14"))
         recent=rows(con.execute('SELECT s.*,p.name product_name FROM sales s JOIN products p ON p.id=s.product_id ORDER BY s.id DESC LIMIT 8'))
         low=rows(con.execute('SELECT id,name,stock,low_stock_threshold FROM products WHERE active=1 AND stock<=low_stock_threshold ORDER BY stock ASC LIMIT 15'))
     return {'inventory':stats,'sales':totals,'margin_pct':round(totals['profit']/totals['revenue']*100,2) if totals['revenue'] else 0,
@@ -641,6 +691,8 @@ def export_sales_csv():
 
 @app.get('/api/export/backup.zip')
 def export_backup():
+    if os.getenv('DATABASE_URL') or storage.enabled():
+        raise HTTPException(409,'클라우드 백업은 운영용 백업 명령과 DB 복구 절차를 사용해 주세요.')
     zip_path=path_for('exports')/f'orbit_backup_{datetime.now():%Y%m%d_%H%M%S}.zip'
     snap=path_for('exports')/f'backup_{uuid.uuid4().hex}.db'
     with connect() as src:
