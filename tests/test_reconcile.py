@@ -12,7 +12,7 @@ def sample(client, day='2026-12-02'):
 def base_check(**overrides):
     body = {
         'business_date': '2026-12-02',
-        'store_name': '창훈님 치킨집',
+        'store_name': '치킨집 매장',
         'pos_total': 0,
         'hall_sales': 0,
         'channels': [],

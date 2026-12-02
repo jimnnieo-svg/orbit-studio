@@ -146,7 +146,7 @@ class CancelIn(BaseModel):
 
 class ReconcileIn(BaseModel):
     business_date: date = Field(default_factory=kst_today)
-    store_name: str = Field(default='창훈님 치킨집',max_length=80)
+    store_name: str = Field(default='치킨집 매장',max_length=80)
     pos_total: int = Field(default=0,ge=0,le=1_000_000_000)
     hall_sales: int = Field(default=0,ge=0,le=1_000_000_000)
     tolerance: int = Field(default=100,ge=0,le=100_000)
@@ -711,7 +711,7 @@ def _meta_int(value, default=0):
 @app.post('/api/reconcile/import')
 async def reconcile_import(file: UploadFile = File(...), business_date: str = Form(''),
                            pos_total: int = Form(0), hall_sales: int = Form(0),
-                           store_name: str = Form('창훈님 치킨집'), memo: str = Form('')):
+                           store_name: str = Form('치킨집 매장'), memo: str = Form('')):
     """CSV(엑셀 정산표) 또는 JSON 파일로 마감 검산을 가져온다."""
     raw = await file.read()
     if len(raw) > 2_000_000:

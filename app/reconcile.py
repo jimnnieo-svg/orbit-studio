@@ -1,6 +1,6 @@
 """일일 마감 검산 — 배달 4사 + OKPOS 포스 대조와 취소 환급 검산.
 
-창훈님(치킨집) 매장 기준:
+치킨집 점주님(치킨집) 매장 기준:
   · 포스는 OKPOS, 배달앱은 배민·쿠팡이츠·요기요·땡겨요 4사를 쓴다.
   · 매일 마감 때 채널별 정산서 숫자를 입력하면, 정산 입금액이 맞는지,
     OKPOS 마감과 배달앱 합계가 맞는지, 취소 건의 수수료·배달팁 환급이
@@ -246,7 +246,7 @@ def pos_check(pos_total, hall_sales, delivery_rows, pos_tolerance=10_000):
             'pos_message': 'OKPOS 마감과 배달앱 합계가 맞습니다.'}
 
 
-def build(*, business_date, store_name='창훈님 치킨집', pos_total=0, hall_sales=0,
+def build(*, business_date, store_name='치킨집 매장', pos_total=0, hall_sales=0,
           channels=None, cancels=None, memo='', tolerance=100, pos_tolerance=10_000):
     """입력 전체를 검산해 저장 가능한 결과 payload를 만든다."""
     tolerance = max(0, int(tolerance))
@@ -325,7 +325,7 @@ def build(*, business_date, store_name='창훈님 치킨집', pos_total=0, hall_
     return {
         'session': {
             'business_date': business_date if isinstance(business_date, str) else str(business_date),
-            'store_name': (store_name or '창훈님 치킨집').strip()[:80],
+            'store_name': (store_name or '치킨집 매장').strip()[:80],
             'source': 'manual', 'memo': (memo or '')[:1000],
             'tolerance': tolerance, 'pos_tolerance': pos_tolerance,
         },
@@ -360,7 +360,7 @@ def sample_payload(business_date=None):
     day = business_date or kst_today().isoformat()
     sample = {
         'business_date': day,
-        'store_name': '창훈님 치킨집',
+        'store_name': '치킨집 매장',
         'pos_total': 412_000,
         'hall_sales': 58_000,
         'memo': '샘플 검산: 정상 3건 · 배민 취소 환급 4,200원 누락 · OKPOS-배달앱 차액 14,000원',
