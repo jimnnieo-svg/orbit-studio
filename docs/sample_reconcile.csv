@@ -1,0 +1,13 @@
+﻿type,channel,order_no,cancel_type,order_count,gross_sales,commission,delivery_fee,cancel_refund,net_payout,order_amount,delivery_tip,commission_rate,partial_amount,actual_refund,value
+meta,business_date,,,,,,,,,,,,,,2026-12-02
+meta,pos_total,,,,,,,,,,,,,,412000
+meta,hall_sales,,,,,,,,,,,,,,58000
+meta,memo,,,,,,,,,,,,,,"샘플 시나리오: 정상 3건 + 배민 취소 환급 4,200원 누락 + OKPOS 차액 14,000원"
+settlement,배민,,,12,168000,13104,40800,6154,120250,,,,,,
+settlement,쿠팡이츠,,,7,96000,7488,23800,5138,69850,,,,,,
+settlement,요기요,,,4,52000,5044,11600,1019,36375,,,,,,
+settlement,땡겨요,,,2,24000,480,0,0,23520,,,,,,
+cancel,배민,B-1042,full,,,,,,,29000,4000,7.8,0,1750,고객 변심 취소
+cancel,배민,B-1039,full,,,,,,,21000,3000,7.8,0,4404,품절 취소
+cancel,쿠팡이츠,C-8821,full,,,,,,,24500,3500,7.8,0,5138,조리 전 취소
+cancel,요기요,Y-5510,partial,,,,,,,24000,3000,9.7,10500,1019,1마리만 취소

@@ -124,6 +124,62 @@ def init_db():
           template_version INTEGER NOT NULL, source_manifest TEXT NOT NULL,
           created_at TEXT NOT NULL
         );
+        -- 일일 마감 검산: 배달 4사 + OKPOS 포스 대조와 취소 환급 검산
+        CREATE TABLE IF NOT EXISTS reconcile_sessions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          business_date TEXT NOT NULL, store_name TEXT NOT NULL DEFAULT '',
+          source TEXT NOT NULL DEFAULT 'manual', memo TEXT NOT NULL DEFAULT '',
+          pos_total INTEGER NOT NULL DEFAULT 0, hall_sales INTEGER NOT NULL DEFAULT 0,
+          delivery_total INTEGER NOT NULL DEFAULT 0, total_sales INTEGER NOT NULL DEFAULT 0,
+          expected_deposit_total INTEGER NOT NULL DEFAULT 0,
+          actual_deposit_total INTEGER NOT NULL DEFAULT 0,
+          pos_expected_delivery INTEGER NOT NULL DEFAULT 0, pos_gap INTEGER NOT NULL DEFAULT 0,
+          pos_status TEXT NOT NULL DEFAULT 'ok',
+          cancel_expected_total INTEGER NOT NULL DEFAULT 0,
+          cancel_actual_total INTEGER NOT NULL DEFAULT 0,
+          red_count INTEGER NOT NULL DEFAULT 0, red_amount INTEGER NOT NULL DEFAULT 0,
+          warn_count INTEGER NOT NULL DEFAULT 0, warn_amount INTEGER NOT NULL DEFAULT 0,
+          findings_json TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_reconcile_sessions_created ON reconcile_sessions(id DESC);
+        CREATE TABLE IF NOT EXISTS channel_settlements (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id INTEGER NOT NULL REFERENCES reconcile_sessions(id) ON DELETE CASCADE,
+          channel TEXT NOT NULL, provided INTEGER NOT NULL DEFAULT 0,
+          order_count INTEGER NOT NULL DEFAULT 0,
+          gross_sales INTEGER NOT NULL DEFAULT 0 CHECK(gross_sales>=0),
+          commission INTEGER NOT NULL DEFAULT 0 CHECK(commission>=0),
+          delivery_fee INTEGER NOT NULL DEFAULT 0 CHECK(delivery_fee>=0),
+          cancel_refund INTEGER NOT NULL DEFAULT 0 CHECK(cancel_refund>=0),
+          coupon_support INTEGER NOT NULL DEFAULT 0,
+          other_adjustment INTEGER NOT NULL DEFAULT 0,
+          net_payout INTEGER NOT NULL DEFAULT 0,
+          expected_cancel_refund INTEGER NOT NULL DEFAULT 0,
+          expected_payout INTEGER NOT NULL DEFAULT 0,
+          gap INTEGER NOT NULL DEFAULT 0, statement_gap INTEGER NOT NULL DEFAULT 0,
+          status TEXT NOT NULL DEFAULT 'ok', note TEXT NOT NULL DEFAULT '',
+          UNIQUE(session_id, channel)
+        );
+        CREATE INDEX IF NOT EXISTS idx_channel_settlements_session ON channel_settlements(session_id);
+        CREATE TABLE IF NOT EXISTS cancel_audit_items (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id INTEGER NOT NULL REFERENCES reconcile_sessions(id) ON DELETE CASCADE,
+          channel TEXT NOT NULL, order_no TEXT NOT NULL DEFAULT '',
+          cancel_type TEXT NOT NULL CHECK(cancel_type IN ('full','partial')),
+          order_amount INTEGER NOT NULL DEFAULT 0 CHECK(order_amount>=0),
+          partial_amount INTEGER NOT NULL DEFAULT 0 CHECK(partial_amount>=0),
+          delivery_tip INTEGER NOT NULL DEFAULT 0 CHECK(delivery_tip>=0),
+          commission_rate REAL NOT NULL DEFAULT 0,
+          cancel_fee INTEGER NOT NULL DEFAULT 0 CHECK(cancel_fee>=0),
+          commission_refund INTEGER NOT NULL DEFAULT 0,
+          tip_refund INTEGER NOT NULL DEFAULT 0,
+          expected_refund INTEGER NOT NULL DEFAULT 0,
+          actual_refund INTEGER NOT NULL DEFAULT 0 CHECK(actual_refund>=0),
+          difference INTEGER NOT NULL DEFAULT 0,
+          status TEXT NOT NULL DEFAULT 'ok', reason TEXT NOT NULL DEFAULT '',
+          note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_cancel_audit_session ON cancel_audit_items(session_id);
         ''')
         con.execute('INSERT OR IGNORE INTO template(id, settings, locked, version, updated_at) VALUES(1, ?, 0, 1, ?)', (json.dumps(DEFAULT_TEMPLATE, ensure_ascii=False), now()))
 

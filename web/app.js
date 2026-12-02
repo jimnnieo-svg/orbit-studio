@@ -7,8 +7,8 @@ const won = n => `${Math.round(Number(n)||0).toLocaleString('ko-KR')}원`;
 const num = n => Number(n || 0);
 const pad = s => String(s||'').replace(/[^a-zA-Z0-9가-힣 ]/g,'').slice(0,60);
 const palettes = {pink:['핑크','#ffe1ed','#f06d99','#f7c6d9'],cream:['크림','#f9ebd6','#da957e','#efc6ac'],lavender:['라벤더','#e9dcf9','#a185ce','#c8b1ec'],sky:['스카이블루','#ddecfd','#559ed5','#9ccbee'],mint:['민트','#daf7ee','#429e89','#92dac7']};
-const names = {dashboard:'대시보드',design:'디자인 상담실',products:'상품 · 재고',poster:'판매 이미지',draft:'판매글 작성',sales:'판매 · 수익'};
-const state = {tab:'dashboard',health:null,template:null,products:[],dashboard:null,sales:[],
+const names = {dashboard:'대시보드',reconcile:'마감 · 취소 검산',design:'디자인 상담실',products:'상품 · 재고',poster:'판매 이미지',draft:'판매글 작성',sales:'판매 · 수익'};
+const state = {tab:'dashboard',health:null,template:null,products:[],dashboard:null,sales:[],reconcile:null,reconcileOpen:false,
   selectedProduct:0,photos:[],photoOrder:[],poster:null,draft:null,
   styleForm:null,chat:[],suggestion:null,comparisonId:0,uploadRole:'item',uploadMethod:'auto',
   cropPhotoId:0,cropRect:null};
@@ -20,9 +20,9 @@ async function api(path, opts={}){
 const post=(path,obj)=>api(path,{method:'POST',body:JSON.stringify(obj)});
 const put=(path,obj)=>api(path,{method:'PUT',body:JSON.stringify(obj)});
 async function updateState(){
-  const [health,template,products,stats,sales,chatHistory]=await Promise.all([
-    api('/api/health'),api('/api/template'),api('/api/products'),api('/api/dashboard'),api('/api/sales'),api('/api/design/messages')]);
-  Object.assign(state,{health,template,products,dashboard:stats,sales});
+  const [health,template,products,stats,sales,chatHistory,reconcile]=await Promise.all([
+    api('/api/health'),api('/api/template'),api('/api/products'),api('/api/dashboard'),api('/api/sales'),api('/api/design/messages'),api('/api/reconcile/latest')]);
+  Object.assign(state,{health,template,products,dashboard:stats,sales,reconcile});
   state.chat=chatHistory.map(m=>({role:m.role,text:m.text}));
   if(!state.selectedProduct && products.length)state.selectedProduct=products[0].id;
   if(state.selectedProduct && !products.find(p=>p.id===state.selectedProduct))state.selectedProduct=products[0]?.id||0;
@@ -47,7 +47,7 @@ function dashboard(){
   const a=state.dashboard||{inventory:{},sales:{},days:[],low_stock:[],recent:[]}, t=a.sales,i=a.inventory;
   const data=a.days||[];const ymax=Math.max(1,...data.map(x=>x.revenue));
   return pageHeader('OVERVIEW','오늘도 귀여운 소품, 똑똑하게 관리해요 ✦','디자인 제작부터 판매 · 재고 · 수익까지 한곳에서 관리합니다.',
-    `<button class="btn btn-primary" data-action="new-product">＋ 상품 등록</button>`)+
+    `<button class="btn" data-action="go-reconcile">₩ 마감 검산</button><button class="btn btn-primary" data-action="new-product">＋ 상품 등록</button>`)+
     `<section class="dash-banner"><div><div class="eyebrow">YOUR CREATIVE WORKSPACE</div><h2>사진은 그대로, 디자인은 한 번만. ♡</h2><p>템플릿 잠금 후에는 상품과 가격만 바꿔 같은 톤으로 반복 제작해요.</p><div style="margin-top:18px"><button class="btn btn-tint btn-sm" data-action="go-design">고정 디자인 설정 ↗</button></div></div><div class="banner-sparkles">✳︎</div></section>
     <section class="grid-4" style="margin-bottom:23px">
      ${kpi('등록 상품',`${num(i.products).toLocaleString()}종`,'판매 가능한 상품 수','▦')}
@@ -173,7 +173,144 @@ function salesPage(){const head=pageHeader('ORDERS & FINANCE','판매할 때마�
  ${state.sales.length?`<div class="table-wrap"><table class="table"><thead><tr><th>판매일</th><th>상품</th><th>채널</th><th>수량</th><th>매출</th><th>수익/마진</th><th>상태</th><th></th></tr></thead><tbody>${state.sales.map(s=>`<tr><td>${h(s.sold_at.slice(0,10))}</td><td><b>${h(s.product_name)}</b></td><td>${h(s.channel)}</td><td>${s.qty}</td><td>${won(s.revenue)}</td><td class="${s.profit>=0?'positive':'negative'}">${won(s.profit)} <span class="muted">(${s.margin_pct}%)</span></td><td>${s.status==='complete'?'<span class="mini-badge">완료</span>':'<span class="mini-badge off">취소</span>'}</td><td>${s.status==='complete'?`<button class="btn btn-danger btn-sm" data-action="cancel-sale" data-id="${s.id}">취소·복구</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">아직 판매 기록이 없어요.</div>`}
  </div>`;
 }
-function render(){const root=$('#main');const views={dashboard,design:designPage,products:productsPage,poster:posterPage,draft:draftsPage,sales:salesPage};root.innerHTML=views[state.tab]();bindPage()}
+/* ── 일일 마감 · 취소 환급 검산 ─────────────────────────── */
+const RC_CHANNELS=[['배민','baemin'],['쿠팡이츠','coupang'],['요기요','yogiyo'],['땡겨요','ddangyo']];
+const RC_HINTS={배민:[12,168000,13104,40800,6154],쿠팡이츠:[7,96000,7488,23800,5138],요기요:[4,52000,5044,11600,1019],땡겨요:[2,24000,480,0,0]};
+const RC_SOURCE={sample:'샘플 시나리오',manual:'직접 입력',import:'파일 가져오기'};
+const todayStr=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const when=iso=>{if(!iso)return'';const d=new Date(iso);if(Number.isNaN(d.getTime()))return'';return d.toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})};
+function rcPill(status,provided=true){
+  if(!provided)return '<span class="rc-pill off">미입력</span>';
+  if(status==='red')return '<span class="rc-pill red">● 빨간불</span>';
+  if(status==='warn')return '<span class="rc-pill warn">● 경고</span>';
+  return '<span class="rc-pill ok">● 정상</span>';
+}
+function rcGap(value,label='입금 차액'){
+  if(!value)return `<span class="rc-gap ok">${label} 없음</span>`;
+  return `<span class="rc-gap ${value<0?'neg':'pos'}">${label} ${value<0?'−':'+'}${won(Math.abs(value))}</span>`;
+}
+function rcKpis(s){
+  return `<section class="rc-kpis">
+    <div class="rc-kpi"><p>오늘 총 매출 <span>4사 + 현장</span></p><strong>${won(s.total_sales)}</strong><small>배달 4사 ${won(s.delivery_total)} · 현장 ${won(s.hall_sales)} · OKPOS ${won(s.pos_total)}</small></div>
+    <div class="rc-kpi"><p>예상 입금 합계</p><strong>${won(s.expected_deposit_total)}</strong><small>실제 입금 ${won(s.actual_deposit_total)}${s.deposit_gap<0?` · <b class="neg">${won(-s.deposit_gap)} 부족</b>`:''}</small></div>
+    <div class="rc-kpi ${s.red_count?'danger':'safe'}"><p>빨간불 오차</p><strong>${s.red_count}건 · ${won(s.red_amount)}</strong><small>${s.red_count?'바로 확인이 필요해요':'오늘은 깔끔해요'} · 경고 ${s.warn_count}건${s.warn_amount?` ${won(s.warn_amount)}`:''}</small></div>
+  </section>`;
+}
+function rcChannelCard(c){
+  const s=state.reconcile.summary;
+  if(c.channel==='OKPOS'){
+    return `<article class="rc-card ${c.provided?c.status:'off'}">
+      <div class="rc-card-top"><b>OKPOS 포스</b>${rcPill(c.status,c.provided)}</div>
+      <div class="rc-amount">${won(c.gross_sales)}</div><div class="rc-caption">포스 마감 매출</div>
+      <dl class="rc-lines"><div><dt>현장 판매</dt><dd>${won(s.hall_sales)}</dd></div>
+      <div><dt>POS 배달 주문</dt><dd>${won(s.pos_expected_delivery)}</dd></div>
+      <div><dt>배달앱 합계</dt><dd>${won(s.delivery_total)}</dd></div></dl>
+      ${s.pos_total?`<span class="rc-gap ${s.pos_status==='red'?'neg':s.pos_status==='warn'?'warn':s.pos_gap?'pos':'ok'}">POS-배달앱 차액 ${s.pos_gap>0?'+':s.pos_gap<0?'−':''}${won(Math.abs(s.pos_gap))}</span>`:'<span class="rc-gap ok">OKPOS 미입력</span>'}
+    </article>`;
+  }
+  return `<article class="rc-card ${c.provided?c.status:'off'}">
+    <div class="rc-card-top"><b>${h(c.channel_label)}</b>${rcPill(c.status,c.provided)}</div>
+    <div class="rc-amount">${won(c.expected_payout)}</div><div class="rc-caption">정산 예상 입금</div>
+    <dl class="rc-lines">
+      <div><dt>주문금액</dt><dd>${won(c.gross_sales)}</dd></div>
+      <div><dt>중개수수료</dt><dd>${c.commission?`−${won(c.commission)}`:'0원'}</dd></div>
+      <div><dt>배달비</dt><dd>${c.delivery_fee?`−${won(c.delivery_fee)}`:'0원'}</dd></div>
+      <div><dt>취소 환급</dt><dd>${c.cancel_refund?`+${won(c.cancel_refund)}`:'0원'}</dd></div>
+    </dl>
+    ${rcGap(c.gap)}
+    <p class="rc-help">${h(c.help||'')}</p>
+  </article>`;
+}
+function rcCancelItem(i){
+  const diff=i.difference>0?`미환급 ${won(i.difference)}`:i.difference<0?`과다 환급 ${won(-i.difference)}`:'오차 없음';
+  return `<div class="rc-cancel ${i.status}">
+    <div class="rc-cancel-top"><div><b>${h(i.channel_label)}</b> <span class="rc-order">${h(i.order_no||'주문번호 없음')}</span></div>${rcPill(i.status)}</div>
+    <div class="rc-cancel-meta">${h(i.cancel_type_label)} · 주문 ${won(i.order_amount)}${i.delivery_tip?` (배달팁 ${won(i.delivery_tip)})`:''} · 수수료율 ${i.commission_rate}%</div>
+    <div class="rc-cancel-money"><span>예상 환급 <b>${won(i.expected_refund)}</b></span><span>실제 반영 <b>${won(i.actual_refund)}</b></span><span class="${i.difference>0?'neg':i.difference<0?'pos':''}">${diff}</span></div>
+    <p class="rc-reason">${h(i.reason)}</p>
+  </div>`;
+}
+function rcForm(){
+  const f=state.reconcileForm||{};
+  return `<section class="panel rc-form">
+   <div class="panel-top"><h2>직접 입력 · 파일 가져오기</h2><span class="mini-badge off">정산서에 찍힌 숫자 그대로</span></div>
+   <p class="rc-form-help">OKPOS 마감과 4사 정산 숫자를 넣고 <b>검산 실행</b>을 누르면 입금 차액과 취소 환급 누락을 바로 계산해요. 엑셀 정산표는 CSV로 저장해 올려도 됩니다.</p>
+   <div class="form-grid">
+    <div class="field"><label>영업일</label><input type="date" id="rc-date" value="${h(f.date||todayStr())}"></div>
+    <div class="field"><label>OKPOS 마감 매출 (원)</label><input type="number" min="0" id="rc-pos" value="${f.pos??''}" placeholder="412000"></div>
+    <div class="field"><label>현장 판매 · 홀·포장 (원)</label><input type="number" min="0" id="rc-hall" value="${f.hall??''}" placeholder="58000"></div>
+   </div>
+   <div class="scroll-x"><table class="rc-input-table"><thead><tr><th>채널</th><th>주문건수</th><th>주문금액</th><th>중개수수료</th><th>배달비</th><th>취소환급</th><th>정산입금 (모르면 비움)</th></tr></thead><tbody>
+   ${RC_CHANNELS.map(([name,code])=>{const hint=RC_HINTS[name]||[0,0,0,0,0];return `<tr><th>${name}</th>
+     <td><input type="number" min="0" id="rc-${code}-orders" placeholder="${hint[0]}"></td>
+     <td><input type="number" min="0" id="rc-${code}-gross" placeholder="${hint[1]}"></td>
+     <td><input type="number" min="0" id="rc-${code}-commission" placeholder="${hint[2]}"></td>
+     <td><input type="number" min="0" id="rc-${code}-fee" placeholder="${hint[3]}"></td>
+     <td><input type="number" min="0" id="rc-${code}-refund" placeholder="${hint[4]}"></td>
+     <td><input type="number" min="0" id="rc-${code}-net" placeholder="자동 계산"></td></tr>`}).join('')}
+   </tbody></table></div>
+   <div class="field"><label>취소 건 (한 줄에 하나 · 없으면 비워두세요)</label>
+    <textarea id="rc-cancels" rows="4" placeholder="배민,B-1042,전액,29000,4000,7.8,0,1750">${h(f.cancels||'')}</textarea>
+    <span class="help">채널,주문번호,전액/부분,주문금액,배달팁,수수료율(%),부분취소금액,실제환급</span></div>
+   <div class="form-actions"><button class="btn" data-action="upload-reconcile">CSV·JSON 가져오기</button><button class="btn btn-primary" data-action="submit-reconcile">검산 실행</button></div>
+   <input type="file" id="rc-file" accept=".csv,.json,text/csv,application/json">
+  </section>`;
+}
+function reconcilePage(){
+  const r=state.reconcile;
+  const head=pageHeader('DAILY CLOSE','오늘 마감, 3분이면 검산 끝','배달 4사 정산과 OKPOS 마감을 맞춰 보고, 취소 환급이 빠진 건은 빨간불로 알려드려요.',
+    `<button class="btn btn-primary" data-action="run-sample">✦ 샘플 검산 실행</button><button class="btn" data-action="toggle-reconcile-form">${state.reconcileOpen?'입력 닫기':'직접 입력'}</button>`);
+  if(!r||!r.session){
+    return head+`<section class="panel rc-empty"><div class="em-icon">₩</div><b>아직 마감 검산 기록이 없어요</b><p>샘플로 먼저 눌러 보면 빨간불이 어떻게 뜨는지 바로 볼 수 있어요.</p><div style="margin-top:16px"><button class="btn btn-tint" data-action="run-sample">✦ 샘플 검산 실행</button></div>${state.reconcileOpen?rcForm():''}</section>`;
+  }
+  const s=r.summary, red=r.findings.filter(f=>f.severity==='red'), warn=r.findings.filter(f=>f.severity==='warn');
+  return head+
+   `<div class="rc-meta"><span>${h(r.session.business_date)} 마감 · ${h(r.session.store_name)} · ${h(RC_SOURCE[r.session.source]||r.session.source)} · ${h(when(r.session.created_at))} 저장</span>${r.history.length>1?`<span class="rc-hist-row">${r.history.slice(0,6).map(x=>`<button class="rc-hist ${x.red_count?'red':''}" data-action="load-reconcile" data-id="${x.id}">${h(String(x.business_date).slice(5))} ${x.red_count?`●${x.red_count}`:'✓'}</button>`).join('')}</span>`:''}</div>`+
+   rcKpis(s)+
+   (red.length?`<section class="rc-alert"><div class="rc-alert-head">🚨 빨간불 ${red.length}건 · ${won(s.red_amount)}</div>${red.map(f=>`<div class="rc-alert-line"><b>${h(f.title)}</b><span>${h(f.detail)}${f.order_no?` · ${h(f.order_no)}`:''}</span></div>`).join('')}</section>`
+     :`<section class="rc-clear">✓ 빨간불 없음 · 오늘 마감은 깔끔해요</section>`)+ (warn.length?`<section class="rc-warn">확인 필요 ${warn.length}건 — ${warn.map(f=>h(f.title)).join(' · ')}</section>`:'')+
+   `<section class="rc-card-grid">${r.channels.map(rcChannelCard).join('')}</section>`+
+   `<section class="panel rc-panel"><div class="panel-top"><h2>취소 환급 검산</h2><span class="mini-badge ${red.length?'warn':'pink'}">${r.cancels.length}건 · 예상 ${won(s.cancel_expected_total)} / 실제 ${won(s.cancel_actual_total)}</span></div>
+     ${r.cancels.length?`<div class="rc-cancels">${r.cancels.map(rcCancelItem).join('')}</div>`:'<div class="empty">취소 건이 없어요. 취소가 생긴 날은 직접 입력에 한 줄 추가해 주세요.</div>'}
+     <p class="rc-formula">예상 환급 = 중개수수료 환급 + 배달팁 환급 − 취소수수료 · 부분 취소는 배달팁 환급 없음</p></section>`+
+   (r.session.memo?`<p class="rc-memo">${h(r.session.memo)}</p>`:'')+
+   (state.reconcileOpen?rcForm():'');
+}
+function parseCancelLines(text){
+  return String(text||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map((line,idx)=>{
+    const p=line.split(',').map(x=>x.trim());
+    if(p.length<4)throw Error(`${idx+1}번째 취소 줄: 채널,주문번호,전액/부분,주문금액 순으로 적어주세요.`);
+    const type=(p[2]==='부분'||(p[2]||'').toLowerCase()==='partial')?'partial':'full';
+    const rate=p[5]&&!Number.isNaN(Number(p[5]))?Number(p[5]):null;
+    return {channel:p[0],order_no:p[1]||'',cancel_type:type,order_amount:num(p[3]),
+      delivery_tip:num(p[4]),commission_rate:rate,partial_amount:num(p[6]),actual_refund:num(p[7])};
+  });
+}
+async function submitReconcile(){
+  const form={business_date:$('#rc-date').value||todayStr(),pos_total:num($('#rc-pos').value),hall_sales:num($('#rc-hall').value),
+    channels:RC_CHANNELS.map(([name,code])=>({channel:name,order_count:num($(`#rc-${code}-orders`).value),
+      gross_sales:num($(`#rc-${code}-gross`).value),commission:num($(`#rc-${code}-commission`).value),
+      delivery_fee:num($(`#rc-${code}-fee`).value),cancel_refund:num($(`#rc-${code}-refund`).value),
+      net_payout:$(`#rc-${code}-net`).value===''?null:num($(`#rc-${code}-net`).value)})).filter(c=>c.gross_sales||c.commission||c.delivery_fee||c.net_payout!==null),
+    cancels:parseCancelLines($('#rc-cancels').value)};
+  if(!form.pos_total&&!form.channels.length&&!form.cancels.length)throw Error('OKPOS 마감이나 채널 주문금액을 하나 이상 입력해 주세요.');
+  state.reconcileForm={date:form.business_date,pos:form.pos_total,hall:form.hall_sales,cancels:$('#rc-cancels').value};
+  const res=await post('/api/reconcile/check',form);
+  state.reconcile=res;state.reconcileOpen=false;render();
+  toast(res.summary.red_count?`검산 완료 · 빨간불 ${res.summary.red_count}건 ${won(res.summary.red_amount)}`:'검산 완료 · 빨간불 없음');
+}
+async function uploadReconcile(){
+  const f=$('#rc-file')?.files?.[0];if(!f)throw Error('CSV 또는 JSON 파일을 선택해 주세요.');
+  const fd=new FormData();fd.append('file',f);
+  fd.append('business_date',$('#rc-date')?.value||'');
+  fd.append('pos_total',$('#rc-pos')?.value||'0');
+  fd.append('hall_sales',$('#rc-hall')?.value||'0');
+  const res=await api('/api/reconcile/import',{method:'POST',body:fd});
+  state.reconcile=res;state.reconcileOpen=false;render();
+  toast(`파일에서 취소 ${res.cancels.length}건 · 채널 ${res.channels.length}개를 가져와 검산했어요.`);
+}
+
+function render(){const root=$('#main');const views={dashboard,reconcile:reconcilePage,design:designPage,products:productsPage,poster:posterPage,draft:draftsPage,sales:salesPage};root.innerHTML=views[state.tab]();bindPage()}
 function bindPage(){
  const sel=$('#main-product');if(sel)sel.addEventListener('change',act(async()=>{
   state.selectedProduct=Number(sel.value);state.poster=null;state.draft=null;state.posterLayout='';await fetchPhotos();render();
@@ -190,6 +327,9 @@ function bindPage(){
   $$('.photo-check').forEach(box=>box.addEventListener('change',()=>{
     const id=Number(box.dataset.photoId);state.photoOrder=box.checked?[...state.photoOrder,id]:state.photoOrder.filter(i=>i!==id);render();
   }));
+ }
+ if(state.tab==='reconcile'){
+  $('#rc-file')?.addEventListener('change',act(uploadReconcile));
  }
  if(state.tab==='sales'){
   $('#sale-form')?.addEventListener('submit',act(registerSale));
@@ -347,6 +487,12 @@ async function copyDraft(){const text=$('#draft-title').value+'\n\n'+$('#draft-b
 async function handleButton(e){const b=e.target.closest('[data-action]');if(!b)return;
  const action=b.dataset.action,id=Number(b.dataset.id||0);switch(action){
  case'go-design':setTab('design');break;case'go-sales':setTab('sales');break;
+ case'go-reconcile':setTab('reconcile');break;
+ case'run-sample':{const res=await post('/api/reconcile/sample',{});state.reconcile=res;state.reconcileOpen=false;render();toast(`샘플 검산 완료 · 빨간불 ${res.summary.red_count}건 ${won(res.summary.red_amount)}`);break;}
+ case'toggle-reconcile-form':state.reconcileOpen=!state.reconcileOpen;render();break;
+ case'submit-reconcile':await submitReconcile();break;
+ case'upload-reconcile':{const el=$('#rc-file');if(el&&(!el.files||!el.files.length)){el.click();break;}await uploadReconcile();break;}
+ case'load-reconcile':{state.reconcile=await api(`/api/reconcile/sessions/${id}`);render();toast(`${state.reconcile.session.business_date} 마감 기록을 불러왔어요.`);break;}
  case'new-product':openProductForm();break;case'edit-product':openProductForm(id);break;
  case'open-product':photoPanelModal(id);break;case'modal-stock':closeModal();stockModal(id);break;
  case'modal-go-poster':closeModal();await fetchPhotos();setTab('poster');break;

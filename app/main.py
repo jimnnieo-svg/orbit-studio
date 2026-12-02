@@ -23,6 +23,8 @@ from pydantic import BaseModel, Field
 from .db import ROOT, DEFAULT_TEMPLATE, connect, data_root, db_path, get_template, init_db, now, path_for, rows
 from .calc import estimated_unit, sale_financials
 from .images import THEMES, crop_photo, make_cutout, open_image, render_poster, save_original
+from .reconcile import (build as build_reconcile, kst_today, load_latest, load_session,
+                        parse_csv, sample_payload, save as save_reconcile)
 
 # Load only local config variables, never store API keys in the database.
 _env_file = ROOT / '.env'
@@ -35,7 +37,7 @@ if _env_file.exists():
             os.environ.setdefault(_k, _v.strip().strip('\"').strip("'"))
 
 init_db()
-app = FastAPI(title='ORBIT STUDIO', description='Original-preserving listing, stock, sales and profit automation', version='0.1.0')
+app = FastAPI(title='ORBIT STUDIO', description='Original-preserving listing, stock, sales and profit automation', version='0.2.0')
 app.mount('/static', StaticFiles(directory=str(ROOT/'web')), name='static')
 
 class ProductIn(BaseModel):
@@ -118,6 +120,44 @@ class PosterRequest(BaseModel):
     comparison_photo_id: int | None = None
     layout_override: str | None = None
 
+class ChannelIn(BaseModel):
+    channel: str = Field(min_length=1,max_length=20)
+    order_count: int = Field(default=0,ge=0,le=1_000_000)
+    gross_sales: int = Field(default=0,ge=0,le=1_000_000_000)
+    commission: int = Field(default=0,ge=0,le=1_000_000_000)
+    delivery_fee: int = Field(default=0,ge=0,le=1_000_000_000)
+    cancel_refund: int = Field(default=0,ge=0,le=1_000_000_000)
+    coupon_support: int = Field(default=0,ge=0,le=1_000_000_000)
+    other_adjustment: int = Field(default=0,ge=-1_000_000_000,le=1_000_000_000)
+    net_payout: int | None = Field(default=None,ge=0,le=1_000_000_000)
+    note: str = Field(default='',max_length=300)
+
+class CancelIn(BaseModel):
+    channel: str = Field(min_length=1,max_length=20)
+    order_no: str = Field(default='',max_length=60)
+    cancel_type: Literal['full','partial'] = 'full'
+    order_amount: int = Field(default=0,ge=0,le=100_000_000)
+    partial_amount: int = Field(default=0,ge=0,le=100_000_000)
+    delivery_tip: int = Field(default=0,ge=0,le=100_000_000)
+    commission_rate: float | None = Field(default=None,ge=0,le=100)
+    cancel_fee: int = Field(default=0,ge=0,le=100_000_000)
+    actual_refund: int = Field(default=0,ge=0,le=100_000_000)
+    note: str = Field(default='',max_length=300)
+
+class ReconcileIn(BaseModel):
+    business_date: date = Field(default_factory=kst_today)
+    store_name: str = Field(default='창훈님 치킨집',max_length=80)
+    pos_total: int = Field(default=0,ge=0,le=1_000_000_000)
+    hall_sales: int = Field(default=0,ge=0,le=1_000_000_000)
+    tolerance: int = Field(default=100,ge=0,le=100_000)
+    pos_tolerance: int = Field(default=10_000,ge=0,le=1_000_000)
+    channels: list[ChannelIn] = Field(default_factory=list,max_length=4)
+    cancels: list[CancelIn] = Field(default_factory=list,max_length=200)
+    memo: str = Field(default='',max_length=1000)
+
+class SampleRequest(BaseModel):
+    business_date: date | None = None
+
 
 def needed_product(con, product_id):
     row=con.execute('SELECT * FROM products WHERE id=? AND active=1', (product_id,)).fetchone()
@@ -168,7 +208,7 @@ def health():
         background='rembg + GrabCut'
     except ImportError:
         background='GrabCut (rembg 미설치)'
-    return {'ok':True,'app_version':'0.1.0','gpt_configured':bool(os.getenv('OPENAI_API_KEY')),
+    return {'ok':True,'app_version':'0.2.0','gpt_configured':bool(os.getenv('OPENAI_API_KEY')),
             'model':os.getenv('OPENAI_MODEL','gpt-5.4-mini'), 'cutout_engine':background,
             'privacy':'사용자 PC에 저장, 외부 서버 업로드 없음 (GPT 상담을 호출한 경우 텍스트는 OpenAI API로 전송)'}
 
@@ -628,6 +668,91 @@ def dashboard():
         low=rows(con.execute('SELECT id,name,stock,low_stock_threshold FROM products WHERE active=1 AND stock<=low_stock_threshold ORDER BY stock ASC LIMIT 15'))
     return {'inventory':stats,'sales':totals,'margin_pct':round(totals['profit']/totals['revenue']*100,2) if totals['revenue'] else 0,
             'days':list(reversed(by_day)),'recent':recent,'low_stock':low}
+
+@app.get('/api/reconcile/latest')
+def reconcile_latest():
+    return load_latest()
+
+@app.get('/api/reconcile/sessions')
+def reconcile_history(limit: int = 10):
+    limit = max(1, min(limit, 50))
+    with connect() as con:
+        return rows(con.execute('''SELECT id,business_date,store_name,source,total_sales,
+            expected_deposit_total,actual_deposit_total,red_count,red_amount,warn_count,created_at
+            FROM reconcile_sessions ORDER BY id DESC LIMIT ?''',(limit,)))
+
+@app.get('/api/reconcile/sessions/{session_id}')
+def reconcile_session_detail(session_id: int):
+    try:
+        return load_session(session_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+@app.post('/api/reconcile/sample')
+def reconcile_sample(body: SampleRequest | None = None):
+    """치킨집 현실 시나리오(정상 3건 + 배민 취소 환급 누락 + OKPOS 차액)를 즉시 검산한다."""
+    payload = sample_payload(body.business_date if body else None)
+    return save_reconcile(payload, 'sample')
+
+@app.post('/api/reconcile/check')
+def reconcile_check(body: ReconcileIn):
+    """직접 입력한 마감 숫자를 대조·검산하고 저장한다."""
+    try:
+        payload = build_reconcile(**body.model_dump())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return save_reconcile(payload, 'manual')
+
+def _meta_int(value, default=0):
+    if value in (None, ''):
+        return default
+    return int(str(value).replace(',', '').replace('원', '').strip())
+
+@app.post('/api/reconcile/import')
+async def reconcile_import(file: UploadFile = File(...), business_date: str = Form(''),
+                           pos_total: int = Form(0), hall_sales: int = Form(0),
+                           store_name: str = Form('창훈님 치킨집'), memo: str = Form('')):
+    """CSV(엑셀 정산표) 또는 JSON 파일로 마감 검산을 가져온다."""
+    raw = await file.read()
+    if len(raw) > 2_000_000:
+        raise HTTPException(413, '가져올 파일은 2MB 이하로 올려주세요.')
+    try:
+        text = raw.decode('utf-8-sig')
+    except UnicodeDecodeError as exc:
+        raise HTTPException(400, 'CSV는 UTF-8로 저장한 파일을 올려주세요.') from exc
+    name = (file.filename or '').lower()
+    try:
+        if name.endswith('.json') or text.lstrip().startswith('{'):
+            data = json.loads(text)
+            if not isinstance(data, dict):
+                raise ValueError('JSON은 객체 형식이어야 합니다.')
+            payload_in = {
+                'business_date': data.get('business_date') or business_date or kst_today().isoformat(),
+                'store_name': data.get('store_name') or store_name,
+                'pos_total': _meta_int(data.get('pos_total'), pos_total),
+                'hall_sales': _meta_int(data.get('hall_sales'), hall_sales),
+                'channels': data.get('channels') or [],
+                'cancels': data.get('cancels') or [],
+                'memo': data.get('memo') or memo,
+                'tolerance': _meta_int(data.get('tolerance'), 100),
+                'pos_tolerance': _meta_int(data.get('pos_tolerance'), 10_000),
+            }
+        else:
+            meta, channels, cancels = parse_csv(text)
+            payload_in = {
+                'business_date': meta.get('business_date') or business_date or kst_today().isoformat(),
+                'store_name': meta.get('store_name') or store_name,
+                'pos_total': _meta_int(meta.get('pos_total'), pos_total),
+                'hall_sales': _meta_int(meta.get('hall_sales'), hall_sales),
+                'channels': channels, 'cancels': cancels,
+                'memo': meta.get('memo') or memo,
+                'tolerance': _meta_int(meta.get('tolerance'), 100),
+                'pos_tolerance': _meta_int(meta.get('pos_tolerance'), 10_000),
+            }
+        payload = build_reconcile(**payload_in)
+    except (ValueError, json.JSONDecodeError) as exc:
+        raise HTTPException(400, f'가져오기를 확인해 주세요: {exc}') from exc
+    return save_reconcile(payload, 'import')
 
 @app.get('/api/export/sales.csv')
 def export_sales_csv():
