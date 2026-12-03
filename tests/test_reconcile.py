@@ -22,40 +22,118 @@ def base_check(**overrides):
     return body
 
 
-def test_sample_flags_cancel_refund_and_pos_gap(client):
+def test_sample_matches_real_closing_book(client):
+    """12/2 실제 공책: 홀·포장·네이버 249,000 + 배달 673,900 = 922,900, 지출 510,800 → 잔액 412,100."""
     data = sample(client)
     summary = data['summary']
     assert data['session']['source'] == 'sample'
+    assert data['session']['mode'] == 'breakdown'
     assert len(data['channels']) == 5
     assert [c['channel'] for c in data['channels']] == ['OKPOS', '배민', '쿠팡이츠', '요기요', '땡겨요']
-    assert len(data['cancels']) == 4
-    assert summary['total_sales'] == 398_000          # 배달 4사 340,000 + 현장 58,000
-    assert summary['delivery_total'] == 340_000
-    assert summary['pos_gap'] == 14_000
-    assert summary['pos_status'] == 'warn'
-    assert summary['expected_deposit_total'] == 312_195
-    assert summary['actual_deposit_total'] == 307_995
-    assert summary['deposit_gap'] == -4_200
-    assert summary['red_count'] == 1
-    assert summary['red_amount'] == 4_200
-    assert summary['warn_count'] == 1
+    assert summary['card_sales'] == 154_000
+    assert summary['cash_sales'] == 80_000
+    assert summary['naver_amount'] == 15_000 and summary['naver_count'] == 1
+    assert summary['hall_sales'] == 249_000
+    assert summary['delivery_total'] == 673_900
+    assert summary['total_sales'] == 922_900
+    assert summary['expense_total'] == 510_800
+    assert summary['net_balance'] == 412_100
+    assert summary['self_delivery_count'] == 3
+    assert summary['book_total'] == 922_900
+    assert summary['book_status'] == 'ok' and summary['book_gap'] == 0
+    assert summary['pos_status'] == 'ok' and summary['pos_gap'] == 0
+    assert summary['red_count'] == 0 and summary['warn_count'] == 0
+    assert data['findings'] == []
+    assert [(e['name'], e['amount']) for e in data['expenses']] == [
+        ('닭 발주', 294_800), ('식용유', 204_000), ('기름값', 12_000)]
+    baemin = next(c for c in data['channels'] if c['channel'] == '배민')
+    assert baemin['gross_sales'] == 634_400 and baemin['order_count'] == 40
+    assert baemin['han_greut_amount'] == 51_600 and baemin['han_greut_count'] == 4
+    assert baemin['cancel_amount'] == 0 and baemin['cancel_count'] == 0
+    ddang = next(c for c in data['channels'] if c['channel'] == '땡겨요')
+    assert ddang['gross_sales'] == 39_500 and ddang['order_count'] == 2
+    assert all(c['provided'] for c in data['channels'])   # 쿠팡·요기요 0건도 확인 입력
+
+
+def test_sample_demo_cancel_flags_refund(client):
+    resp = client.post('/api/reconcile/sample', json={'business_date': '2026-12-02', 'demo_cancel': True})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data['summary']['red_count'] == 1
+    assert data['summary']['red_amount'] == 4_200
     red = [f for f in data['findings'] if f['severity'] == 'red']
-    assert len(red) == 1 and red[0]['type'] == 'cancel_refund'
-    assert red[0]['channel'] == '배민' and red[0]['order_no'] == 'B-1042'
+    assert red[0]['type'] == 'cancel_refund' and red[0]['order_no'] == 'B-1042'
     assert '배달팁 4,000원' in red[0]['detail']
-    pos = [f for f in data['findings'] if f['type'] == 'pos_gap']
-    assert len(pos) == 1 and pos[0]['amount'] == 14_000 and pos[0]['severity'] == 'warn'
+    assert data['summary']['total_sales'] == 922_900
 
 
 def test_latest_returns_most_recent_saved_session(client):
     assert client.get('/api/reconcile/latest').json()['session'] is None
-    saved = sample(client)
+    saved = client.post('/api/reconcile/sample',
+                        json={'business_date': '2026-12-02', 'demo_cancel': True}).json()
     latest = client.get('/api/reconcile/latest').json()
     assert latest['session']['id'] == saved['session']['id']
     assert latest['summary'] == saved['summary']
+    assert latest['expenses'] == saved['expenses']
     assert latest['cancels'][0]['status'] == 'red'
     assert latest['cancels'][0]['reason'] == '배달팁 4,000원 + 중개수수료 200원 환급 누락 의심'
     assert any(h['id'] == saved['session']['id'] for h in latest['history'])
+
+
+def test_expenses_and_net_balance_are_saved(client):
+    body = base_check(
+        card_sales=100_000, cash_sales=20_000, naver_amount=5_000, naver_count=1,
+        self_delivery_count=2, book_total=175_000,
+        expenses=[{'name': '닭 발주', 'amount': 60_000}, {'name': '기름값', 'amount': 10_000}],
+        channels=[{'channel': '배민', 'gross_sales': 50_000, 'order_count': 3}],
+    )
+    data = client.post('/api/reconcile/check', json=body).json()
+    summary = data['summary']
+    assert summary['hall_sales'] == 125_000          # 100,000 + 20,000 + 5,000
+    assert summary['total_sales'] == 175_000         # + 배달 50,000
+    assert summary['expense_total'] == 70_000
+    assert summary['net_balance'] == 105_000
+    assert summary['book_status'] == 'ok'
+    assert summary['self_delivery_count'] == 2
+    loaded = client.get(f"/api/reconcile/sessions/{data['session']['id']}").json()
+    assert [(e['name'], e['amount']) for e in loaded['expenses']] == [
+        ('닭 발주', 60_000), ('기름값', 10_000)]
+    assert loaded['summary']['net_balance'] == 105_000
+
+
+def test_book_total_mismatch_flags_red(client):
+    body = base_check(card_sales=100_000, book_total=101_000)
+    data = client.post('/api/reconcile/check', json=body).json()
+    summary = data['summary']
+    assert summary['book_gap'] == 1_000
+    assert summary['book_status'] == 'red'
+    assert summary['red_count'] == 1 and summary['red_amount'] == 1_000
+    finding = [f for f in data['findings'] if f['type'] == 'book_gap']
+    assert len(finding) == 1 and finding[0]['severity'] == 'red'
+    assert '공책' in finding[0]['title']
+
+
+def test_pos_breakdown_check(client):
+    same = base_check(pos_total=154_000, card_sales=154_000, cash_sales=80_000,
+                      naver_amount=15_000)
+    assert client.post('/api/reconcile/check', json=same).json()['summary']['pos_status'] == 'ok'
+    with_cash = base_check(pos_total=234_000, card_sales=154_000, cash_sales=80_000,
+                           naver_amount=15_000)
+    data = client.post('/api/reconcile/check', json=with_cash).json()
+    assert data['summary']['pos_status'] == 'ok'
+    assert '현금' in data['summary']['pos_message']
+    short = base_check(pos_total=120_000, card_sales=154_000)
+    data = client.post('/api/reconcile/check', json=short).json()
+    assert data['summary']['pos_status'] == 'warn' and data['summary']['pos_gap'] == -34_000
+    assert any(f['type'] == 'pos_gap' for f in data['findings'])
+
+
+def test_example_endpoint_does_not_save(client):
+    example = client.get('/api/reconcile/example').json()
+    assert example['business_date'] == '2026-12-02'
+    assert example['card_sales'] == 154_000 and example['expenses'][0]['name'] == '닭 발주'
+    assert example['channels'][0]['han_greut_amount'] == 51_600
+    assert client.get('/api/reconcile/latest').json()['session'] is None
 
 
 def test_full_cancel_refund_calculation(client):
@@ -131,15 +209,17 @@ def test_pos_check_and_total_sales(client):
 
 
 def make_csv():
-    header = ['type', 'channel', 'order_no', 'cancel_type', 'order_count', 'gross_sales',
-              'commission', 'delivery_fee', 'cancel_refund', 'net_payout', 'order_amount',
-              'delivery_tip', 'commission_rate', 'partial_amount', 'actual_refund', 'value']
+    header = ['type', 'channel', 'name', 'amount', 'order_no', 'cancel_type', 'order_count',
+              'gross_sales', 'commission', 'delivery_fee', 'cancel_refund', 'net_payout',
+              'order_amount', 'delivery_tip', 'commission_rate', 'partial_amount',
+              'actual_refund', 'value']
     rows = [
-        ['meta', 'business_date', '', '', '', '', '', '', '', '', '', '', '', '', '', '2026-12-02'],
-        ['meta', 'pos_total', '', '', '', '', '', '', '', '', '', '', '', '', '', '100000'],
-        ['meta', 'hall_sales', '', '', '', '', '', '', '', '', '', '', '', '', '', '10000'],
-        ['settlement', '배민', '', '', '3', '60000', '4680', '0', '0', '55320', '', '', '', '', '', ''],
-        ['cancel', '배민', 'X1', 'full', '', '', '', '', '', '', '20000', '3000', '7.8', '', '0', ''],
+        ['meta', 'business_date', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '2026-12-02'],
+        ['meta', 'pos_total', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '100000'],
+        ['meta', 'hall_sales', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '10000'],
+        ['settlement', '배민', '', '', '', '', '3', '60000', '4680', '0', '0', '55320', '', '', '', '', '', ''],
+        ['cancel', '배민', '', '', 'X1', 'full', '', '', '', '', '', '', '20000', '3000', '7.8', '', '0', ''],
+        ['expense', '', '닭 발주', '30000', '', '', '', '', '', '', '', '', '', '', '', '', '', ''],
     ]
     out = io.StringIO()
     writer = csv.writer(out)
@@ -162,6 +242,9 @@ def test_csv_import(client):
     assert baemin['gross_sales'] == 60_000 and baemin['net_payout'] == 55_320
     assert data['cancels'][0]['order_no'] == 'X1'
     assert data['cancels'][0]['expected_refund'] == 1_326 + 3_000
+    assert [(e['name'], e['amount']) for e in data['expenses']] == [('닭 발주', 30_000)]
+    assert data['summary']['expense_total'] == 30_000
+    assert data['summary']['net_balance'] == 70_000 - 30_000
 
 
 def test_json_import(client):
@@ -242,14 +325,24 @@ def test_store_features_still_work(client):
 
 
 def test_documented_sample_csv_reproduces_sample(client):
+    """docs/sample_reconcile.csv도 12/2 실제 마감 구조를 그대로 재현해야 한다."""
     from pathlib import Path
     csv_path = Path(__file__).resolve().parents[1] / 'docs' / 'sample_reconcile.csv'
     raw = csv_path.read_bytes()
     resp = client.post('/api/reconcile/import',
                        files={'file': ('sample_reconcile.csv', raw, 'text/csv')})
     assert resp.status_code == 200, resp.text
-    summary = resp.json()['summary']
-    assert summary['total_sales'] == 398_000
-    assert summary['expected_deposit_total'] == 312_195
-    assert summary['red_count'] == 1 and summary['red_amount'] == 4_200
-    assert summary['warn_count'] == 1
+    data = resp.json()
+    summary = data['summary']
+    assert summary['mode'] == 'breakdown'
+    assert summary['hall_sales'] == 249_000
+    assert summary['delivery_total'] == 673_900
+    assert summary['total_sales'] == 922_900
+    assert summary['expense_total'] == 510_800
+    assert summary['net_balance'] == 412_100
+    assert summary['self_delivery_count'] == 3
+    assert summary['book_status'] == 'ok'
+    assert summary['red_count'] == 0
+    assert [e['name'] for e in data['expenses']] == ['닭 발주', '식용유', '기름값']
+    baemin = next(c for c in data['channels'] if c['channel'] == '배민')
+    assert baemin['han_greut_amount'] == 51_600 and baemin['han_greut_count'] == 4
