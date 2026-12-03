@@ -24,7 +24,7 @@ from .db import ROOT, DEFAULT_TEMPLATE, connect, data_root, db_path, get_templat
 from .calc import estimated_unit, sale_financials
 from .images import THEMES, crop_photo, make_cutout, open_image, render_poster, save_original
 from .reconcile import (build as build_reconcile, kst_today, load_latest, load_session,
-                        parse_csv, sample_payload, save as save_reconcile)
+                        parse_csv, sample_input, sample_payload, save as save_reconcile)
 
 # Load only local config variables, never store API keys in the database.
 _env_file = ROOT / '.env'
@@ -127,9 +127,16 @@ class ChannelIn(BaseModel):
     commission: int = Field(default=0,ge=0,le=1_000_000_000)
     delivery_fee: int = Field(default=0,ge=0,le=1_000_000_000)
     cancel_refund: int = Field(default=0,ge=0,le=1_000_000_000)
+    # 배달앱 매출요약지의 '주문 취소 금액·건수' (취소환급과 다른 칸)
+    cancel_amount: int = Field(default=0,ge=0,le=1_000_000_000)
+    cancel_count: int = Field(default=0,ge=0,le=1_000_000)
+    # 배민 '한그릇' 금액·건수
+    han_greut_amount: int = Field(default=0,ge=0,le=1_000_000_000)
+    han_greut_count: int = Field(default=0,ge=0,le=1_000_000)
     coupon_support: int = Field(default=0,ge=0,le=1_000_000_000)
     other_adjustment: int = Field(default=0,ge=-1_000_000_000,le=1_000_000_000)
     net_payout: int | None = Field(default=None,ge=0,le=1_000_000_000)
+    confirmed: bool = Field(default=False)   # 0원·0건도 확인해 입력한 채널
     note: str = Field(default='',max_length=300)
 
 class CancelIn(BaseModel):
@@ -144,11 +151,23 @@ class CancelIn(BaseModel):
     actual_refund: int = Field(default=0,ge=0,le=100_000_000)
     note: str = Field(default='',max_length=300)
 
+class ExpenseIn(BaseModel):
+    name: str = Field(min_length=1,max_length=80)
+    amount: int = Field(default=0,ge=0,le=1_000_000_000)
+
 class ReconcileIn(BaseModel):
     business_date: date = Field(default_factory=kst_today)
     store_name: str = Field(default='치킨집 매장',max_length=80)
     pos_total: int = Field(default=0,ge=0,le=1_000_000_000)
     hall_sales: int = Field(default=0,ge=0,le=1_000_000_000)
+    # 공책 구조: 홀·포장·네이버 = OKPOS 카드 + 현금·계좌이체 + 네이버포장
+    card_sales: int = Field(default=0,ge=0,le=1_000_000_000)
+    cash_sales: int = Field(default=0,ge=0,le=1_000_000_000)
+    naver_amount: int = Field(default=0,ge=0,le=1_000_000_000)
+    naver_count: int = Field(default=0,ge=0,le=1_000_000)
+    self_delivery_count: int = Field(default=0,ge=0,le=1_000_000)
+    expenses: list[ExpenseIn] = Field(default_factory=list,max_length=40)
+    book_total: int = Field(default=0,ge=0,le=1_000_000_000)   # 공책에 적은 총매출(검산용)
     tolerance: int = Field(default=100,ge=0,le=100_000)
     pos_tolerance: int = Field(default=10_000,ge=0,le=1_000_000)
     channels: list[ChannelIn] = Field(default_factory=list,max_length=4)
@@ -157,6 +176,7 @@ class ReconcileIn(BaseModel):
 
 class SampleRequest(BaseModel):
     business_date: date | None = None
+    demo_cancel: bool = False
 
 
 def needed_product(con, product_id):
@@ -678,6 +698,7 @@ def reconcile_history(limit: int = 10):
     limit = max(1, min(limit, 50))
     with connect() as con:
         return rows(con.execute('''SELECT id,business_date,store_name,source,total_sales,
+            expense_total,net_balance,self_delivery_count,
             expected_deposit_total,actual_deposit_total,red_count,red_amount,warn_count,created_at
             FROM reconcile_sessions ORDER BY id DESC LIMIT ?''',(limit,)))
 
@@ -688,10 +709,19 @@ def reconcile_session_detail(session_id: int):
     except ValueError as exc:
         raise HTTPException(404, str(exc)) from exc
 
+@app.get('/api/reconcile/example')
+def reconcile_example(demo_cancel: bool = False):
+    """실제 12/2 마감 공책·영수증 구조의 입력값(저장하지 않음)."""
+    return sample_input(demo_cancel=demo_cancel)
+
 @app.post('/api/reconcile/sample')
 def reconcile_sample(body: SampleRequest | None = None):
-    """치킨집 현실 시나리오(정상 3건 + 배민 취소 환급 누락 + OKPOS 차액)를 즉시 검산한다."""
-    payload = sample_payload(body.business_date if body else None)
+    """실제 12/2 마감 공책 구조(922,900 / −510,800 / 412,100)를 즉시 검산·저장한다.
+
+    demo_cancel=True이면 취소 환급 빨간불 예시 1건을 더한다.
+    """
+    payload = sample_payload(body.business_date if body else None,
+                             body.demo_cancel if body else False)
     return save_reconcile(payload, 'sample')
 
 @app.post('/api/reconcile/check')
@@ -731,6 +761,13 @@ async def reconcile_import(file: UploadFile = File(...), business_date: str = Fo
                 'store_name': data.get('store_name') or store_name,
                 'pos_total': _meta_int(data.get('pos_total'), pos_total),
                 'hall_sales': _meta_int(data.get('hall_sales'), hall_sales),
+                'card_sales': _meta_int(data.get('card_sales')),
+                'cash_sales': _meta_int(data.get('cash_sales')),
+                'naver_amount': _meta_int(data.get('naver_amount')),
+                'naver_count': _meta_int(data.get('naver_count')),
+                'self_delivery_count': _meta_int(data.get('self_delivery_count')),
+                'expenses': data.get('expenses') or [],
+                'book_total': _meta_int(data.get('book_total')),
                 'channels': data.get('channels') or [],
                 'cancels': data.get('cancels') or [],
                 'memo': data.get('memo') or memo,
@@ -738,12 +775,19 @@ async def reconcile_import(file: UploadFile = File(...), business_date: str = Fo
                 'pos_tolerance': _meta_int(data.get('pos_tolerance'), 10_000),
             }
         else:
-            meta, channels, cancels = parse_csv(text)
+            meta, channels, cancels, expenses = parse_csv(text)
             payload_in = {
                 'business_date': meta.get('business_date') or business_date or kst_today().isoformat(),
                 'store_name': meta.get('store_name') or store_name,
                 'pos_total': _meta_int(meta.get('pos_total'), pos_total),
                 'hall_sales': _meta_int(meta.get('hall_sales'), hall_sales),
+                'card_sales': _meta_int(meta.get('card_sales')),
+                'cash_sales': _meta_int(meta.get('cash_sales')),
+                'naver_amount': _meta_int(meta.get('naver_amount')),
+                'naver_count': _meta_int(meta.get('naver_count')),
+                'self_delivery_count': _meta_int(meta.get('self_delivery_count')),
+                'expenses': expenses,
+                'book_total': _meta_int(meta.get('book_total')),
                 'channels': channels, 'cancels': cancels,
                 'memo': meta.get('memo') or memo,
                 'tolerance': _meta_int(meta.get('tolerance'), 100),

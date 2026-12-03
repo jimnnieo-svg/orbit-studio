@@ -52,6 +52,13 @@ def rows(cur):
     return [dict(row) for row in cur.fetchall()]
 
 
+def _ensure_columns(con, table, columns):
+    existing = {row[1] for row in con.execute(f'PRAGMA table_info({table})')}
+    for name, ddl in columns:
+        if name not in existing:
+            con.execute(f'ALTER TABLE {table} ADD COLUMN {name} {ddl}')
+
+
 def init_db():
     for sub in ['originals', 'cutouts', 'renders', 'exports']:
         path_for(sub)
@@ -180,7 +187,37 @@ def init_db():
           note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_cancel_audit_session ON cancel_audit_items(session_id);
+        -- 공책처럼 적는 당일 발주·운영 지출(닭 발주·식용유·기름값 등)
+        CREATE TABLE IF NOT EXISTS reconcile_expenses (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id INTEGER NOT NULL REFERENCES reconcile_sessions(id) ON DELETE CASCADE,
+          name TEXT NOT NULL DEFAULT '',
+          amount INTEGER NOT NULL DEFAULT 0 CHECK(amount>=0),
+          sort_order INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS idx_reconcile_expenses_session ON reconcile_expenses(session_id);
         ''')
+        # 이미 만들어진 DB에도 새 마감 구조(홀 카드/현금/네이버·지출·공책 총매출) 열을 더한다.
+        _ensure_columns(con, 'reconcile_sessions', [
+            ('card_sales', 'INTEGER NOT NULL DEFAULT 0'),
+            ('cash_sales', 'INTEGER NOT NULL DEFAULT 0'),
+            ('naver_amount', 'INTEGER NOT NULL DEFAULT 0'),
+            ('naver_count', 'INTEGER NOT NULL DEFAULT 0'),
+            ('self_delivery_count', 'INTEGER NOT NULL DEFAULT 0'),
+            ('expense_total', 'INTEGER NOT NULL DEFAULT 0'),
+            ('net_balance', 'INTEGER NOT NULL DEFAULT 0'),
+            ('book_total', 'INTEGER NOT NULL DEFAULT 0'),
+            ('mode', "TEXT NOT NULL DEFAULT 'legacy'"),
+            ('tolerance', 'INTEGER NOT NULL DEFAULT 100'),
+            ('pos_tolerance', 'INTEGER NOT NULL DEFAULT 10000'),
+        ])
+        _ensure_columns(con, 'channel_settlements', [
+            ('settlement_known', 'INTEGER NOT NULL DEFAULT 0'),
+            ('cancel_amount', 'INTEGER NOT NULL DEFAULT 0'),
+            ('cancel_count', 'INTEGER NOT NULL DEFAULT 0'),
+            ('han_greut_amount', 'INTEGER NOT NULL DEFAULT 0'),
+            ('han_greut_count', 'INTEGER NOT NULL DEFAULT 0'),
+        ])
         con.execute('INSERT OR IGNORE INTO template(id, settings, locked, version, updated_at) VALUES(1, ?, 0, 1, ?)', (json.dumps(DEFAULT_TEMPLATE, ensure_ascii=False), now()))
 
 
